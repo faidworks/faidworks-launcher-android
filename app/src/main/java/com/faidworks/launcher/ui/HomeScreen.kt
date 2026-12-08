@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.shape.CircleShape
@@ -42,11 +43,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -82,6 +84,9 @@ private const val EDGE_HOLD_MS = 600L
 
 /** Space that a cell needs besides its icon to fit a label below it. */
 private val LabelSpace = 28.dp
+
+/** How wide a dock icon may get, relative to its cell. */
+private const val DockOverlap = 1.25f
 
 @Composable
 fun HomeScreen(
@@ -188,14 +193,17 @@ fun HomeScreen(
         }
 
         PageDots(pagerState)
-        CellGrid(
-            viewModel, widgetViews, Container.DOCK, 0, grid.dockColumns, 1, landing, onLaunch,
-            Modifier
-                .fillMaxWidth()
-                .height(viewModel.settings.dockIconSize + 16.dp)
-                .padding(horizontal = 12.dp)
-                .onGloballyPositioned { drag.dockBounds = it.boundsInRoot() },
-        )
+        BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+            val iconSize = viewModel.settings.dockIconSize
+                .coerceAtMost(maxWidth / grid.dockColumns * DockOverlap)
+            CellGrid(
+                viewModel, widgetViews, Container.DOCK, 0, grid.dockColumns, 1, landing, onLaunch,
+                Modifier
+                    .fillMaxWidth()
+                    .height(iconSize + 16.dp)
+                    .onGloballyPositioned { drag.dockBounds = it.boundsInRoot() },
+            )
+        }
 
         if (!isDefault) {
             Button(onClick = onSetDefault, modifier = Modifier.padding(top = 8.dp)) {
@@ -277,13 +285,18 @@ private fun CellGrid(
 ) {
     val items = viewModel.layout.orEmpty()
         .filter { it.place.container == container && it.place.page == page }
+        // Where dock icons overlap, each lies on top of the one before it.
+        .sortedBy { it.place.column }
     BoxWithConstraints(modifier) {
         val cell = DpSize(maxWidth / columns, maxHeight / rows)
         val settings = viewModel.settings
-        val wantedSize = if (container == Container.DOCK) settings.dockIconSize else settings.iconSize
-        val showLabels = container == Container.HOME && settings.showLabels &&
+        val inDock = container == Container.DOCK
+        val wantedSize = if (inDock) settings.dockIconSize else settings.iconSize
+        val showLabels = !inDock && settings.showLabels &&
             cell.height >= wantedSize + LabelSpace
-        val iconSize = wantedSize.coerceAtMost(cell.height - 8.dp).coerceAtMost(cell.width - 8.dp)
+        val iconSize = wantedSize
+            .coerceAtMost(cell.height - 8.dp)
+            .coerceAtMost(if (inDock) cell.width * DockOverlap else cell.width - 8.dp)
         items.forEach { item ->
             key(item.id) {
                 Box(Modifier.cellArea(item.area, cell), contentAlignment = Alignment.Center) {
@@ -328,14 +341,21 @@ private fun HomeCell(
         onLongClick = { viewModel.drag.pickUp(Dragged(app, item)) },
         actionLabel = stringResource(R.string.remove),
         onAction = { viewModel.removeItem(item) },
-        modifier = Modifier.alpha(if (isDragged) 0.3f else 1f),
+        // Unlike Modifier.alpha, this does not cut off an icon that is wider than its cell.
+        modifier = if (!isDragged) Modifier else Modifier.graphicsLayer {
+            alpha = 0.3f
+            compositingStrategy = CompositingStrategy.ModulateAlpha
+        },
         showLabel = showLabel,
         labelStyle = wallpaperTextStyle(),
     ) {
-        if (item.isFolder) {
-            FolderIcon(viewModel, item, iconSize)
-        } else {
-            AppIcon(app, viewModel.repository, iconSize)
+        // A large dock icon is drawn beyond its cell, but the cell remains what reacts to touch.
+        Box(Modifier.wrapContentSize(unbounded = true)) {
+            if (item.isFolder) {
+                FolderIcon(viewModel, item, iconSize)
+            } else {
+                AppIcon(app, viewModel.repository, iconSize)
+            }
         }
     }
 }

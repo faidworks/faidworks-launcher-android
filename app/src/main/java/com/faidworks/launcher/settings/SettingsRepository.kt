@@ -66,7 +66,7 @@ data class LauncherSettings(
         val DrawerColumns = 3..8
         val DrawerRows = 3..10
         val IconPercent = 70..130
-        val DockIconPercent = 50..150
+        val DockIconPercent = 50..200
     }
 }
 
