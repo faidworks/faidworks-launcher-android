@@ -232,6 +232,15 @@ class HomeLayoutTest {
         assertEquals(result, result.fitTo(small))
     }
 
+    @Test
+    fun fitToSeparatesOverlappingItems() {
+        val items = listOf(icon(1, home(0, 0)), icon(2, home(0, 0)), widget(3, 0, 0, 2, 2))
+        val result = items.fitTo(big)
+        assertEquals(home(0, 0), result.placeOf(1))
+        assertEquals(3, result.size)
+        assertNoOverlap(result)
+    }
+
     private fun assertNoOverlap(items: List<HomeItem>) {
         val cells = items.flatMap { it.area.cells }
         assertEquals(cells.size, cells.toSet().size)

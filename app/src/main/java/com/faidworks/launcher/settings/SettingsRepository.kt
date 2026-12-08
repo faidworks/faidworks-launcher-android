@@ -10,7 +10,11 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.faidworks.launcher.gestures.DefaultGestures
+import com.faidworks.launcher.gestures.Gesture
+import com.faidworks.launcher.gestures.GestureAction
 import com.faidworks.launcher.layout.GridSpec
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -25,7 +29,20 @@ data class LauncherSettings(
     val showLabels: Boolean = true,
     /** Package name of the icon pack. Null for the apps' own icons. */
     val iconPack: String? = null,
+    val gestures: Map<Gesture, GestureAction> = DefaultGestures,
+    /** Keys of apps to leave out of the drawer. */
+    val hiddenApps: Set<String> = emptySet(),
 ) {
+    /** For values from outside, which may not be in range. */
+    fun coerced() = copy(
+        grid = GridSpec(
+            columns = grid.columns.coerceIn(Columns),
+            rows = grid.rows.coerceIn(Rows),
+            dockColumns = grid.dockColumns.coerceIn(DockColumns),
+        ),
+        iconPercent = iconPercent.coerceIn(IconPercent),
+    )
+
     companion object {
         val Columns = 3..8
         val Rows = 3..9
@@ -77,24 +94,27 @@ class SettingsRepository(private val context: Context) {
             it[ICON_PERCENT] = settings.iconPercent
             it[SHOW_LABELS] = settings.showLabels
             if (settings.iconPack == null) it.remove(ICON_PACK) else it[ICON_PACK] = settings.iconPack
+            settings.gestures.forEach { (gesture, action) -> it[gesture.key] = action.name }
+            it[HIDDEN_APPS] = settings.hiddenApps
         }
     }
 
     private fun Preferences.toSettings(): LauncherSettings {
         val default = LauncherSettings()
-        fun int(key: Preferences.Key<Int>, fallback: Int, range: IntRange) =
-            (this[key] ?: fallback).coerceIn(range)
         return LauncherSettings(
             grid = GridSpec(
-                columns = int(COLUMNS, default.grid.columns, LauncherSettings.Columns),
-                rows = int(ROWS, default.grid.rows, LauncherSettings.Rows),
-                dockColumns =
-                    int(DOCK_COLUMNS, default.grid.dockColumns, LauncherSettings.DockColumns),
+                columns = this[COLUMNS] ?: default.grid.columns,
+                rows = this[ROWS] ?: default.grid.rows,
+                dockColumns = this[DOCK_COLUMNS] ?: default.grid.dockColumns,
             ),
-            iconPercent = int(ICON_PERCENT, default.iconPercent, LauncherSettings.IconPercent),
+            iconPercent = this[ICON_PERCENT] ?: default.iconPercent,
             showLabels = this[SHOW_LABELS] ?: default.showLabels,
             iconPack = this[ICON_PACK],
-        )
+            gestures = default.gestures.mapValues { (gesture, fallback) ->
+                GestureAction.named(this[gesture.key]) ?: fallback
+            },
+            hiddenApps = this[HIDDEN_APPS].orEmpty(),
+        ).coerced()
     }
 
     private companion object {
@@ -105,5 +125,7 @@ class SettingsRepository(private val context: Context) {
         val ICON_PERCENT = intPreferencesKey("icon_percent")
         val SHOW_LABELS = booleanPreferencesKey("show_labels")
         val ICON_PACK = stringPreferencesKey("icon_pack")
+        val HIDDEN_APPS = stringSetPreferencesKey("hidden_apps")
+        val Gesture.key get() = stringPreferencesKey("gesture_$name")
     }
 }

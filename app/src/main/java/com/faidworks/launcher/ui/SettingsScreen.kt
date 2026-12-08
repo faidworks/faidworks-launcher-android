@@ -1,5 +1,9 @@
 package com.faidworks.launcher.ui
 
+import android.content.Intent
+import android.provider.Settings
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -7,19 +11,29 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -34,12 +48,19 @@ import com.faidworks.launcher.LauncherViewModel
 import com.faidworks.launcher.R
 import com.faidworks.launcher.apps.IconPack
 import com.faidworks.launcher.apps.IconPackChoice
+import com.faidworks.launcher.gestures.Gesture
+import com.faidworks.launcher.gestures.GestureAction
+import com.faidworks.launcher.gestures.LockScreenService
 import com.faidworks.launcher.settings.LauncherSettings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 @Composable
-fun SettingsScreen(viewModel: LauncherViewModel) {
+fun SettingsScreen(viewModel: LauncherViewModel, onBackUp: () -> Unit, onRestore: () -> Unit) {
+    var confirmRestore by remember { mutableStateOf(false) }
+    if (confirmRestore) {
+        RestoreDialog(onConfirm = onRestore, onClose = { confirmRestore = false })
+    }
     val settings = viewModel.settings
     val grid = viewModel.editedGrid
     Surface(
@@ -87,6 +108,138 @@ fun SettingsScreen(viewModel: LauncherViewModel) {
 
             SectionTitle(stringResource(R.string.icon_pack))
             IconPackSetting(viewModel)
+
+            SectionTitle(stringResource(R.string.settings_gestures))
+            Gesture.entries.forEach { gesture ->
+                GestureSetting(gesture, settings.gestures[gesture] ?: GestureAction.NONE) {
+                    viewModel.changeSettings(settings.copy(gestures = settings.gestures + (gesture to it)))
+                    if (it == GestureAction.LOCK_SCREEN && !LockScreenService.isEnabled) {
+                        viewModel.askForLockAccess = true
+                    }
+                }
+            }
+
+            SectionTitle(stringResource(R.string.settings_apps))
+            val hiddenCount = viewModel.apps.orEmpty().count { it.key in settings.hiddenApps }
+            ClickableSetting(
+                stringResource(R.string.hidden_apps), hiddenCount.toString(), viewModel::openHiddenApps,
+            )
+
+            SectionTitle(stringResource(R.string.settings_backup))
+            ClickableSetting(stringResource(R.string.back_up), onClick = onBackUp)
+            ClickableSetting(stringResource(R.string.restore)) { confirmRestore = true }
+        }
+    }
+}
+
+@Composable
+fun HiddenAppsScreen(viewModel: LauncherViewModel) {
+    val settings = viewModel.settings
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+        LazyColumn(Modifier.safeDrawingPadding()) {
+            item {
+                Column(Modifier.padding(horizontal = 24.dp, vertical = 16.dp)) {
+                    Text(
+                        text = stringResource(R.string.hidden_apps),
+                        style = MaterialTheme.typography.headlineSmall,
+                    )
+                    Text(
+                        text = stringResource(R.string.hidden_apps_note),
+                        modifier = Modifier.padding(top = 8.dp),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            }
+            items(viewModel.apps.orEmpty(), key = { it.key }) { app ->
+                val hidden = app.key in settings.hiddenApps
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .toggleable(hidden, role = Role.Checkbox) {
+                            val changed =
+                                if (it) settings.hiddenApps + app.key else settings.hiddenApps - app.key
+                            viewModel.changeSettings(settings.copy(hiddenApps = changed))
+                        }
+                        .padding(horizontal = 24.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    AppIcon(app, viewModel.repository, 40.dp)
+                    Text(app.label, Modifier.weight(1f).padding(horizontal = 16.dp))
+                    Checkbox(checked = hidden, onCheckedChange = null)
+                }
+            }
+        }
+    }
+}
+
+/** Explains the accessibility service before sending the user to the system settings for it. */
+@Composable
+fun LockAccessDialog(onClose: () -> Unit) {
+    val context = LocalContext.current
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(stringResource(R.string.lock_access_title)) },
+        text = { Text(stringResource(R.string.lock_access_text)) },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    onClose()
+                    context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+                },
+            ) { Text(stringResource(R.string.open_settings)) }
+        },
+        dismissButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+@Composable
+private fun RestoreDialog(onConfirm: () -> Unit, onClose: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(stringResource(R.string.restore_title)) },
+        text = { Text(stringResource(R.string.restore_text)) },
+        confirmButton = {
+            TextButton(onClick = { onClose(); onConfirm() }) {
+                Text(stringResource(R.string.choose_file))
+            }
+        },
+        dismissButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+@Composable
+private fun ClickableSetting(label: String, value: String = "", onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 24.dp, vertical = 12.dp),
+    ) {
+        Text(label, Modifier.weight(1f))
+        Text(value, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun GestureSetting(
+    gesture: Gesture, action: GestureAction, onChange: (GestureAction) -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        ClickableSetting(stringResource(gesture.label), stringResource(action.label)) { open = true }
+        Box(Modifier.align(Alignment.BottomEnd).padding(end = 24.dp)) {
+            DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                GestureAction.entries.forEach {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(it.label)) },
+                        onClick = {
+                            open = false
+                            onChange(it)
+                        },
+                    )
+                }
+            }
         }
     }
 }

@@ -167,10 +167,16 @@ fun List<HomeItem>.tidyFolders(): List<HomeItem> =
 
 /**
  * Adapts the layout to another grid size. Items that still fit stay where they are. The others are
- * shrunk if needed and go to the closest free area, or to a later page.
+ * shrunk if needed and go to the closest free area, or to a later page. The same happens to items
+ * that overlap, as they might in an edited backup.
  */
 fun List<HomeItem>.fitTo(grid: GridSpec): List<HomeItem> {
-    val (fitting, others) = partition { grid.contains(it.area) }
+    val taken = HashSet<Place>()
+    val (fitting, others) = partition {
+        // Positions in a folder are up to tidyFolders.
+        it.place.container == Container.FOLDER ||
+            grid.contains(it.area) && it.area.cells.none(taken::contains) && taken.addAll(it.area.cells)
+    }
     return others
         .sortedWith(compareBy({ it.place.page }, { it.place.row }, { it.place.column }))
         .fold(fitting) { items, item ->

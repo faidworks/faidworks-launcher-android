@@ -12,12 +12,22 @@ Early development: usable, but many features are still missing.
 - Widgets that can be moved and resized
 - Folders
 - Icon packs, adjustable grid and icon size
+- Gestures: swipe up, swipe down and double tap
+- Hidden apps
+- Backup and restore to a file
 - Layout stored locally on the device
 - Work profile support (not yet tested on a device)
 
 ## Planned
 
-- [ ] Custom gestures, hidden apps, backup and restore
+- [ ] Notification dots
+- [ ] Folders and tabs in the app drawer
+- [ ] Private Space support
+
+## Permissions
+
+- **Expand status bar**: opens the notification shade by gesture.
+- **Accessibility service** (optional, off by default): Android requires it to lock the screen by gesture. It does not read the screen.
 
 ## Using it
 
@@ -58,6 +68,8 @@ Under `app/src/main/java/com/faidworks/launcher/`:
 
 - `apps/`: lists, searches and launches installed apps
 - `widgets/`: finds, binds and hosts widgets
+- `gestures/`: gesture actions and the lock screen service
+- `backup/`: backup file format
 - `settings/`: stores the settings (DataStore)
 - `layout/`: home screen layout rules and storage (Room)
 - `ui/`: Compose screens and drag and drop

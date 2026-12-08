@@ -33,4 +33,37 @@
     <string name="icon_pack_missing">No icon packs installed</string>
     <string name="decrease">Decrease: %1$s</string>
     <string name="increase">Increase: %1$s</string>
+    <string name="settings_gestures">Gestures</string>
+    <string name="swipe_up">Swipe up</string>
+    <string name="swipe_down">Swipe down</string>
+    <string name="double_tap">Double tap</string>
+    <string name="action_none">Nothing</string>
+    <string name="action_drawer">App drawer</string>
+    <string name="action_search">Search apps</string>
+    <string name="action_notifications">Notifications</string>
+    <string name="action_quick_settings">Quick settings</string>
+    <string name="action_lock">Lock screen</string>
+    <string name="action_failed">Not supported on this device</string>
+    <string name="lock_service_label">Faidworks Launcher: lock screen gesture</string>
+    <string name="lock_service_description">Lets a home screen gesture lock the screen. It does not read the screen or collect any data.</string>
+    <string name="lock_access_title">Allow locking the screen?</string>
+    <string name="lock_access_text">Android only lets an accessibility service lock the screen. Faidworks Launcher uses it for nothing else: it does not read the screen or collect any data.\n\nOn the next screen, turn on “Faidworks Launcher: lock screen gesture”.</string>
+    <string name="open_settings">Open settings</string>
+    <string name="settings_apps">Apps</string>
+    <string name="hidden_apps">Hidden apps</string>
+    <string name="hidden_apps_note">Hidden apps do not show in the drawer or in search. They stay installed, and icons on the home screen still work.</string>
+    <string name="settings_backup">Backup</string>
+    <string name="back_up">Back up to file</string>
+    <string name="restore">Restore from file</string>
+    <string name="restore_title">Replace everything?</string>
+    <string name="restore_text">The backup replaces your current home screen and settings. Widgets that are no longer on the home screen have to be added again.</string>
+    <string name="choose_file">Choose file</string>
+    <string name="backup_done">Backup saved</string>
+    <string name="backup_failed">Could not save the backup</string>
+    <string name="restore_done">Backup restored</string>
+    <plurals name="restore_partly">
+        <item quantity="one">Backup restored without %1$d widget or app that is not available</item>
+        <item quantity="other">Backup restored without %1$d widgets or apps that are not available</item>
+    </plurals>
+    <string name="restore_failed">This file is not a valid backup</string>
 </resources>

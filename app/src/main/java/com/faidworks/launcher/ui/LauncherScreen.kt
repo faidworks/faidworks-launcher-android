@@ -26,6 +26,7 @@ import com.faidworks.launcher.LauncherViewModel
 import com.faidworks.launcher.R
 import com.faidworks.launcher.Screen
 import com.faidworks.launcher.apps.AppEntry
+import com.faidworks.launcher.gestures.Gesture
 import com.faidworks.launcher.layout.pageCount
 
 internal val SwipeThreshold = 48.dp
@@ -37,6 +38,9 @@ fun LauncherScreen(
     onSetDefault: () -> Unit,
     onLaunch: (AppEntry) -> Unit,
     onAddWidget: (AppWidgetProviderInfo) -> Unit,
+    onGesture: (Gesture) -> Unit,
+    onBackUp: () -> Unit,
+    onRestore: () -> Unit,
 ) {
     val context = LocalContext.current
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
@@ -61,7 +65,7 @@ fun LauncherScreen(
     BackHandler(
         enabled = viewModel.screen != Screen.HOME || viewModel.resizing != null ||
             viewModel.openFolder != null || isDefault,
-        onBack = viewModel::showHome,
+        onBack = viewModel::onBack,
     )
 
     fun drop(item: Dragged) {
@@ -98,6 +102,7 @@ fun LauncherScreen(
                 widgetViews = widgetViews,
                 isDefault = isDefault,
                 onSetDefault = onSetDefault,
+                onGesture = onGesture,
                 onLaunch = onLaunch,
             )
         }
@@ -131,8 +136,16 @@ fun LauncherScreen(
             enter = slideInVertically { it / 3 } + fadeIn(),
             exit = slideOutVertically { it / 3 } + fadeOut(),
         ) {
-            SettingsScreen(viewModel)
+            SettingsScreen(viewModel, onBackUp, onRestore)
         }
+        AnimatedVisibility(
+            visible = viewModel.screen == Screen.HIDDEN_APPS,
+            enter = fadeIn(),
+            exit = fadeOut(),
+        ) {
+            HiddenAppsScreen(viewModel)
+        }
+        if (viewModel.askForLockAccess) LockAccessDialog(onClose = { viewModel.askForLockAccess = false })
         viewModel.openFolder?.let { FolderPopup(viewModel, it, onLaunch) }
         drag.dragged?.let { DraggedItem(viewModel, it, Modifier.align(AbsoluteAlignment.TopLeft)) }
     }

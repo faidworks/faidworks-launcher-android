@@ -65,6 +65,7 @@ import androidx.compose.ui.unit.round
 import com.faidworks.launcher.LauncherViewModel
 import com.faidworks.launcher.R
 import com.faidworks.launcher.apps.AppEntry
+import com.faidworks.launcher.gestures.Gesture
 import com.faidworks.launcher.layout.Area
 import com.faidworks.launcher.layout.Container
 import com.faidworks.launcher.layout.HomeItem
@@ -86,6 +87,7 @@ fun HomeScreen(
     widgetViews: WidgetViews,
     isDefault: Boolean,
     onSetDefault: () -> Unit,
+    onGesture: (Gesture) -> Unit,
     onLaunch: (AppEntry) -> Unit,
 ) {
     val drag = viewModel.drag
@@ -108,7 +110,8 @@ fun HomeScreen(
                 detectVerticalDragGestures(
                     onDragStart = { dragged = 0f },
                     onDragEnd = {
-                        if (dragged < -SwipeThreshold.toPx()) viewModel.openDrawer(search = false)
+                        if (dragged < -SwipeThreshold.toPx()) onGesture(Gesture.SWIPE_UP)
+                        if (dragged > SwipeThreshold.toPx()) onGesture(Gesture.SWIPE_DOWN)
                     },
                 ) { _, amount -> dragged += amount }
             }
@@ -129,6 +132,7 @@ fun HomeScreen(
                     .fillMaxSize()
                     .pointerInput(viewModel, rtl, grid) {
                         detectTapGestures(
+                            onDoubleTap = { onGesture(Gesture.DOUBLE_TAP) },
                             onLongPress = { position ->
                                 val page = pagerState.currentPage
                                 val items = viewModel.layout

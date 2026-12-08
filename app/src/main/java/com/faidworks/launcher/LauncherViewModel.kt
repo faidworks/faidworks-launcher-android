@@ -2,6 +2,9 @@ package com.faidworks.launcher
 
 import android.app.Application
 import android.appwidget.AppWidgetProviderInfo
+import android.content.ComponentName
+import android.net.Uri
+import android.util.Log
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -13,6 +16,10 @@ import androidx.lifecycle.viewModelScope
 import com.faidworks.launcher.apps.AppEntry
 import com.faidworks.launcher.apps.IconPack
 import com.faidworks.launcher.apps.searchApps
+import com.faidworks.launcher.backup.Backup
+import com.faidworks.launcher.backup.InvalidBackupException
+import com.faidworks.launcher.backup.parseBackup
+import com.faidworks.launcher.backup.toJson
 import com.faidworks.launcher.layout.Edge
 import com.faidworks.launcher.layout.GridSpec
 import com.faidworks.launcher.layout.HomeItem
@@ -34,11 +41,13 @@ import com.faidworks.launcher.ui.Dragged
 import com.faidworks.launcher.ui.DropTarget
 import com.faidworks.launcher.widgets.defaultSpan
 import com.faidworks.launcher.widgets.smallestSpan
+import java.io.IOException
+import java.io.InputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-enum class Screen { HOME, DRAWER, WIDGETS, SETTINGS }
+enum class Screen { HOME, DRAWER, WIDGETS, SETTINGS, HIDDEN_APPS }
 
 /** A widget that has an id, but still needs the user's permission or setup. */
 class PendingWidget(val id: Int, val info: AppWidgetProviderInfo, val span: Span, val page: Int)
@@ -49,13 +58,16 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     val widgets = (application as LauncherApp).widgets
 
     /** Null until the first load finishes. */
-    private var apps by mutableStateOf<List<AppEntry>?>(null)
+    var apps by mutableStateOf<List<AppEntry>?>(null)
+        private set
 
     /** Null until the first load finishes. */
     val appsByKey: Map<String, AppEntry>? by derivedStateOf { apps?.associateBy { it.key } }
 
     var query by mutableStateOf("")
-    val results: List<AppEntry>? by derivedStateOf { apps?.let { searchApps(it, query) } }
+    val results: List<AppEntry>? by derivedStateOf {
+        apps?.let { all -> searchApps(all.filter { it.key !in settings.hiddenApps }, query) }
+    }
 
     private val settingsRepository = (application as LauncherApp).settings
     var settings by mutableStateOf(LauncherSettings())
@@ -92,6 +104,9 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     /** The widget that shows resize handles, if any. */
     val resizing: HomeItem? get() = resizingId?.let { id -> layout?.find { it.id == id } }
+
+    /** Whether to explain the access that the lock screen gesture needs. */
+    var askForLockAccess by mutableStateOf(false)
 
     private var openFolderId by mutableStateOf<Long?>(null)
     val openFolder: HomeItem? get() = openFolderId?.let { id -> layout?.find { it.id == id } }
@@ -149,6 +164,10 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         openFolderId = folder.id
     }
 
+    fun openHiddenApps() = show(Screen.HIDDEN_APPS)
+
+    fun onBack() = if (screen == Screen.HIDDEN_APPS) openSettings() else showHome()
+
     /** Closes whatever is in front of the plain home screen. */
     fun showHome() = show(Screen.HOME)
 
@@ -168,6 +187,58 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         settings = changed
         settingsRepository.save(changed)
         if (newPack) viewModelScope.launch { reloadIconPack() }
+    }
+
+    /** Returns false if the file could not be written. */
+    suspend fun backUpTo(file: Uri): Boolean {
+        val items = layout ?: return false
+        val json = Backup(settings, items).toJson()
+        return withContext(Dispatchers.IO) {
+            try {
+                val stream = getApplication<Application>().contentResolver.openOutputStream(file, "wt")
+                stream?.use { it.write(json.toByteArray()) } != null
+            } catch (e: IOException) {
+                Log.w(TAG, "Cannot write backup", e)
+                false
+            } catch (e: SecurityException) {
+                Log.w(TAG, "Cannot write backup", e)
+                false
+            }
+        }
+    }
+
+    /** Returns how many items had to be left out, or null if the file is not a valid backup. */
+    suspend fun restoreFrom(file: Uri): Int? {
+        val (backup, usable) = withContext(Dispatchers.IO) {
+            try {
+                val stream = getApplication<Application>().contentResolver.openInputStream(file)
+                val bytes = stream?.use { it.readAtMost(MAX_BACKUP_BYTES) }
+                    ?: throw InvalidBackupException("Missing or too large")
+                val backup = parseBackup(bytes.decodeToString())
+                backup to backup.items.filter(::isUsable)
+            } catch (e: InvalidBackupException) {
+                Log.w(TAG, "Cannot restore backup", e)
+                null
+            } catch (e: IOException) {
+                Log.w(TAG, "Cannot read backup", e)
+                null
+            } catch (e: SecurityException) {
+                Log.w(TAG, "Cannot read backup", e)
+                null
+            }
+        } ?: return null
+        showHome()
+        changeSettings(backup.settings)
+        update(usable.tidyFolders().fitTo(grid))
+        return backup.items.size - usable.size
+    }
+
+    /** A widget only works if it is still bound to this launcher, under the same id. */
+    private fun isUsable(item: HomeItem): Boolean = when {
+        item.isFolder -> true
+        item.widgetId != null -> widgets.info(item.widgetId)?.provider ==
+            ComponentName(item.packageName, item.className)
+        else -> repository.isInstalled(item.packageName, item.userSerial)
     }
 
     /** Also picks up that the icon pack was updated or uninstalled. */
@@ -295,4 +366,21 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         layout = items
         layoutRepository.save(items)
     }
+
+    private companion object {
+        const val TAG = "LauncherViewModel"
+        const val MAX_BACKUP_BYTES = 2 * 1024 * 1024
+    }
+}
+
+/** Reads everything, or returns null if there is more than [limit]. */
+private fun InputStream.readAtMost(limit: Int): ByteArray? {
+    val buffer = ByteArray(limit + 1)
+    var size = 0
+    while (size < buffer.size) {
+        val count = read(buffer, size, buffer.size - size)
+        if (count < 0) return buffer.copyOf(size)
+        size += count
+    }
+    return null
 }

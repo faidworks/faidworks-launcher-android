@@ -15,9 +15,15 @@ import androidx.activity.viewModels
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.lifecycleScope
 import com.faidworks.launcher.apps.AppEntry
+import com.faidworks.launcher.gestures.Gesture
+import com.faidworks.launcher.gestures.GestureAction
+import com.faidworks.launcher.gestures.LockScreenService
+import com.faidworks.launcher.gestures.StatusBar
 import com.faidworks.launcher.ui.LauncherScreen
 import com.faidworks.launcher.ui.LauncherTheme
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     private val viewModel: LauncherViewModel by viewModels()
@@ -35,6 +41,29 @@ class MainActivity : ComponentActivity() {
             if (it.resultCode == RESULT_OK) setUpWidget() else viewModel.cancelAddingWidget()
         }
 
+    private val createBackup =
+        registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) {
+            if (it != null) lifecycleScope.launch {
+                val saved = viewModel.backUpTo(it)
+                toast(getString(if (saved) R.string.backup_done else R.string.backup_failed))
+            }
+        }
+
+    // Accepts any type, as file providers disagree on the type of a JSON file.
+    private val openBackup =
+        registerForActivityResult(ActivityResultContracts.OpenDocument()) {
+            if (it != null) lifecycleScope.launch {
+                val missing = viewModel.restoreFrom(it)
+                toast(
+                    when (missing) {
+                        null -> getString(R.string.restore_failed)
+                        0 -> getString(R.string.restore_done)
+                        else -> resources.getQuantityString(R.plurals.restore_partly, missing, missing)
+                    },
+                )
+            }
+        }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         // Light bar icons throughout: the UI is always dark or directly on the wallpaper.
         val bars = SystemBarStyle.dark(Color.TRANSPARENT)
@@ -48,6 +77,9 @@ class MainActivity : ComponentActivity() {
                     onSetDefault = { requestHome.launch(requestHomeIntent(this)) },
                     onLaunch = ::launchApp,
                     onAddWidget = ::addWidget,
+                    onGesture = ::onGesture,
+                    onBackUp = { createBackup.launch(BACKUP_NAME) },
+                    onRestore = { openBackup.launch(arrayOf("*/*")) },
                 )
             }
         }
@@ -81,6 +113,21 @@ class MainActivity : ComponentActivity() {
 
     private fun launchApp(app: AppEntry) {
         if (!viewModel.repository.launch(app)) toast(getString(R.string.launch_failed, app.label))
+    }
+
+    private fun onGesture(gesture: Gesture) {
+        val done = when (viewModel.settings.gestures[gesture]) {
+            GestureAction.DRAWER -> viewModel.openDrawer(search = false).let { true }
+            GestureAction.SEARCH -> viewModel.openDrawer(search = true).let { true }
+            GestureAction.NOTIFICATIONS -> StatusBar.showNotifications(this)
+            GestureAction.QUICK_SETTINGS -> StatusBar.showQuickSettings(this)
+            GestureAction.LOCK_SCREEN -> {
+                if (!LockScreenService.lock()) viewModel.askForLockAccess = true
+                true
+            }
+            GestureAction.NONE, null -> true
+        }
+        if (!done) toast(getString(R.string.action_failed))
     }
 
     // Adding a widget takes up to three steps: the user's permission, its setup, then placing it.
@@ -129,5 +176,6 @@ class MainActivity : ComponentActivity() {
 
     private companion object {
         const val REQUEST_WIDGET_SETUP = 1
+        const val BACKUP_NAME = "faidworks-launcher-backup.json"
     }
 }
