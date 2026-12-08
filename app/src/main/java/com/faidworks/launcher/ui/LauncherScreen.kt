@@ -59,16 +59,21 @@ fun LauncherScreen(
 
     // Back does nothing on a home screen, but must still exit if we are just a normal app.
     BackHandler(
-        enabled = viewModel.screen != Screen.HOME || viewModel.resizing != null || isDefault,
+        enabled = viewModel.screen != Screen.HOME || viewModel.resizing != null ||
+            viewModel.openFolder != null || isDefault,
         onBack = viewModel::showHome,
     )
 
     fun drop(item: Dragged) {
         when (val target = drag.target(pagerState.currentPage, viewModel.grid, rtl)) {
-            is DropTarget.Cell -> when {
-                item.source != null -> viewModel.moveItem(item.source, target.place)
-                item.app != null && !viewModel.addToHome(item.app, target.place) ->
-                    Toast.makeText(context, R.string.no_room, Toast.LENGTH_SHORT).show()
+            is DropTarget.Cell -> {
+                val partner = viewModel.folderPartner(item, target)
+                when {
+                    partner != null -> viewModel.putInFolder(partner, item)
+                    item.source != null -> viewModel.moveItem(item.source, target.place)
+                    item.app != null && !viewModel.addToHome(item.app, target.place) ->
+                        Toast.makeText(context, R.string.no_room, Toast.LENGTH_SHORT).show()
+                }
             }
             DropTarget.Remove -> item.source?.let(viewModel::removeItem)
             null -> Unit
@@ -107,6 +112,7 @@ fun LauncherScreen(
                 onQueryChange = { viewModel.query = it },
                 focusSearch = viewModel.focusSearch,
                 repository = viewModel.repository,
+                iconSize = viewModel.settings.iconSize,
                 onLaunch = onLaunch,
                 onLongPress = { drag.pickUp(Dragged(it, source = null)) },
                 onAddToHome = viewModel::addToHome,
@@ -120,6 +126,14 @@ fun LauncherScreen(
         ) {
             WidgetPicker(viewModel, onPick = onAddWidget)
         }
+        AnimatedVisibility(
+            visible = viewModel.screen == Screen.SETTINGS,
+            enter = slideInVertically { it / 3 } + fadeIn(),
+            exit = slideOutVertically { it / 3 } + fadeOut(),
+        ) {
+            SettingsScreen(viewModel)
+        }
+        viewModel.openFolder?.let { FolderPopup(viewModel, it, onLaunch) }
         drag.dragged?.let { DraggedItem(viewModel, it, Modifier.align(AbsoluteAlignment.TopLeft)) }
     }
 }
@@ -142,15 +156,19 @@ private fun DraggedItem(viewModel: LauncherViewModel, item: Dragged, modifier: M
         }
         return
     }
-    AppIcon(
-        app = item.app,
-        repository = viewModel.repository,
-        size = IconSize,
-        modifier = modifier.graphicsLayer {
-            translationX = drag.pointer.x - size.width / 2
-            translationY = drag.pointer.y - size.height / 2
+    val size = viewModel.settings.iconSize
+    Box(
+        modifier.graphicsLayer {
+            translationX = drag.pointer.x - this.size.width / 2
+            translationY = drag.pointer.y - this.size.height / 2
             scaleX = 1.2f
             scaleY = 1.2f
         },
-    )
+    ) {
+        if (item.source?.isFolder == true) {
+            FolderIcon(viewModel, item.source, size)
+        } else {
+            AppIcon(item.app, viewModel.repository, size)
+        }
+    }
 }

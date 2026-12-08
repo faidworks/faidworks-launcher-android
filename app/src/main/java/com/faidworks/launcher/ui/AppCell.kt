@@ -34,26 +34,25 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.faidworks.launcher.apps.AppEntry
 import com.faidworks.launcher.apps.AppRepository
+import com.faidworks.launcher.settings.LauncherSettings
 
-val IconSize = 52.dp
+private val BaseIconSize = 52.dp
 
-/**
- * An icon with its label. [onAction] gives screen reader users what others do by dragging.
- * A null [app] shows a placeholder.
- */
+/** The icon size chosen in the settings. */
+val LauncherSettings.iconSize: Dp get() = BaseIconSize * (iconPercent / 100f)
+
+/** An icon with its label. [onAction] gives screen reader users what others do by dragging. */
 @Composable
-fun AppCell(
-    app: AppEntry?,
+fun IconCell(
     label: String,
-    repository: AppRepository,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     actionLabel: String,
     onAction: () -> Unit,
     modifier: Modifier = Modifier,
-    iconSize: Dp = IconSize,
     showLabel: Boolean = true,
     labelStyle: TextStyle = MaterialTheme.typography.labelMedium,
+    icon: @Composable () -> Unit,
 ) {
     Column(
         modifier = modifier
@@ -66,7 +65,7 @@ fun AppCell(
             .padding(4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        AppIcon(app, repository, iconSize)
+        icon()
         if (showLabel) {
             Text(
                 text = label,
@@ -80,6 +79,7 @@ fun AppCell(
     }
 }
 
+/** An app's icon, or a placeholder if [app] is null. */
 @Composable
 fun AppIcon(
     app: AppEntry?,
@@ -96,8 +96,9 @@ fun AppIcon(
         return
     }
     val sizePx = with(LocalDensity.current) { size.roundToPx() }
-    var icon by remember(app, sizePx) { mutableStateOf(repository.cachedIcon(app, sizePx)) }
-    LaunchedEffect(app, sizePx) {
+    val pack = repository.iconPack
+    var icon by remember(app, sizePx, pack) { mutableStateOf(repository.cachedIcon(app, sizePx)) }
+    LaunchedEffect(app, sizePx, pack) {
         if (icon == null) icon = repository.loadIcon(app, sizePx)
     }
     Box(modifier.size(size)) {

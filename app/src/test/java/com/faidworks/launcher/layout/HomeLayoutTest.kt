@@ -138,6 +138,100 @@ class HomeLayoutTest {
         assertEquals(items, items.resize(1, Edge.END, 4, Span(2, 1), big))
     }
 
+    // Folders.
+
+    private fun folderOf(vararg ids: Long): List<HomeItem> {
+        var items = ids.mapIndexed { i, id -> icon(id, home(i, 0)) }
+        for (id in ids.drop(1)) {
+            val target = items.itemAt(home(0, 0))!!.id
+            items = items.putInFolder(target, items.single { it.id == id })
+        }
+        return items
+    }
+
+    private fun List<HomeItem>.folder() = single { it.isFolder }
+
+    @Test
+    fun appOnAppMakesFolderInItsPlace() {
+        val items = folderOf(1, 2)
+        assertEquals(home(0, 0), items.folder().place)
+        assertEquals(listOf(1L, 2L), items.inFolder(items.folder().id).map { it.id })
+        assertEquals(3, items.map { it.id }.toSet().size)
+        assertEquals(items.toSet(), items.tidyFolders().toSet())
+    }
+
+    @Test
+    fun newAppJoinsFolderAtTheEnd() {
+        val items = folderOf(1, 2)
+        val result = items.putInFolder(items.folder().id, items.newItem(app))
+        assertEquals(listOf("i1", "i2", "new"), result.inFolder(items.folder().id).map { it.packageName })
+    }
+
+    @Test
+    fun newAppOnAppGetsItsOwnId() {
+        val items = listOf(icon(1, home(0, 0)))
+        val result = items.putInFolder(1, items.newItem(app))
+        assertEquals(3, result.map { it.id }.toSet().size)
+        assertEquals(2, result.inFolder(result.folder().id).size)
+    }
+
+    @Test
+    fun onlyAppsGoIntoFolders() {
+        val items = folderOf(1, 2) + widget(8, 2, 2, columns = 1, rows = 1) + icon(9, home(3, 3))
+        val widget = items.single { it.isWidget }
+        assertEquals(items, items.putInFolder(items.folder().id, widget))
+        assertEquals(items, items.putInFolder(9, items.folder()))
+        assertEquals(items, items.putInFolder(widget.id, items.single { it.id == 9L }))
+        assertEquals(items, items.putInFolder(9, items.single { it.id == 9L }))
+    }
+
+    @Test
+    fun folderWithOneAppLeftTurnsIntoThatApp() {
+        val items = folderOf(1, 2).move(1, home(2, 2), big).tidyFolders()
+        assertEquals(setOf(home(2, 2), home(0, 0)), items.map { it.place }.toSet())
+        assertEquals(home(0, 0), items.placeOf(2))
+    }
+
+    @Test
+    fun appFromFolderNeverSwapsIntoIt() {
+        val items = folderOf(1, 2, 3) + icon(9, home(1, 0))
+        val moved = items.move(1, home(1, 0), big).tidyFolders()
+        assertEquals(home(1, 0), moved.placeOf(9))
+        assertEquals(Container.HOME, moved.placeOf(1).container)
+        assertEquals(listOf(0, 1), moved.inFolder(moved.folder().id).map { it.place.column })
+        assertNoOverlap(moved)
+    }
+
+    @Test
+    fun removingFolderRemovesItsApps() {
+        val items = folderOf(1, 2) + icon(9, home(3, 3))
+        assertEquals(listOf(9L), items.filter { !it.isFolder }.tidyFolders().map { it.id })
+    }
+
+    // Changing the grid size.
+
+    @Test
+    fun fitToLargerGridChangesNothing() {
+        val items = folderOf(1, 2) + widget(8, 2, 2, columns = 2, rows = 2) + icon(9, dock(3))
+        assertEquals(items, items.fitTo(GridSpec(6, 6, 6)))
+    }
+
+    @Test
+    fun fitToSmallerGridKeepsEveryItem() {
+        val items = listOf(
+            icon(1, home(0, 0)), icon(2, home(3, 0)), icon(3, home(3, 3, page = 1)),
+            widget(4, 0, 1, columns = 4, rows = 3), icon(5, dock(0)), icon(6, dock(3)), icon(7, dock(1)),
+        )
+        val small = GridSpec(columns = 3, rows = 3, dockColumns = 2)
+        val result = items.fitTo(small)
+        assertEquals(items.map { it.id }.toSet(), result.map { it.id }.toSet())
+        assertEquals(emptyList<HomeItem>(), result.filterNot { small.contains(it.area) })
+        assertNoOverlap(result)
+        assertEquals(home(0, 0), result.placeOf(1))
+        assertEquals(Span(3, 3), result.single { it.isWidget }.area.span)
+        assertEquals(result, result.fitTo(small))
+    }
+
     private fun assertNoOverlap(items: List<HomeItem>) {
         val cells = items.flatMap { it.area.cells }
         assertEquals(cells.size, cells.toSet().size)

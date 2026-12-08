@@ -14,6 +14,9 @@ import android.os.UserHandle
 import android.os.UserManager
 import android.util.Log
 import android.util.LruCache
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.content.ContextCompat
@@ -33,6 +36,9 @@ import kotlinx.coroutines.withContext
 class AppRepository(private val context: Context) {
     private val launcherApps = context.getSystemService(LauncherApps::class.java)
     private val userManager = context.getSystemService(UserManager::class.java)
+
+    /** Replaces the icons of the apps it covers. Null for the apps' own icons. */
+    var iconPack by mutableStateOf<IconPack?>(null)
 
     private val iconVersions = ConcurrentHashMap<String, Int>()
     private val icons = object : LruCache<String, ImageBitmap>(ICON_CACHE_KB) {
@@ -131,20 +137,26 @@ class AppRepository(private val context: Context) {
             }
     }
 
-    fun cachedIcon(app: AppEntry, sizePx: Int): ImageBitmap? = icons.get(iconKey(app, sizePx))
+    fun cachedIcon(app: AppEntry, sizePx: Int): ImageBitmap? =
+        icons.get(iconKey(app, sizePx, iconPack))
 
     /** Loads the icon, with a work badge where needed. Null if the app has just gone away. */
-    suspend fun loadIcon(app: AppEntry, sizePx: Int): ImageBitmap? = withContext(Dispatchers.IO) {
-        cachedIcon(app, sizePx) ?: try {
-            userManager.getUserForSerialNumber(app.userSerial)
-                ?.let { launcherApps.resolveActivity(Intent().setComponent(app.component), it) }
-                ?.getBadgedIcon(0)
-                ?.toBitmap(sizePx, sizePx)
-                ?.asImageBitmap()
-                ?.also { icons.put(iconKey(app, sizePx), it) }
-        } catch (e: SecurityException) {
-            Log.w(TAG, "Cannot load icon for ${app.key}", e)
-            null
+    suspend fun loadIcon(app: AppEntry, sizePx: Int): ImageBitmap? {
+        val pack = iconPack
+        val key = iconKey(app, sizePx, pack)
+        return icons.get(key) ?: withContext(Dispatchers.IO) {
+            try {
+                val user = userManager.getUserForSerialNumber(app.userSerial)
+                    ?: return@withContext null
+                val drawable = pack?.icon(app.packageName, app.className)
+                    ?.let { context.packageManager.getUserBadgedIcon(it, user) }
+                    ?: launcherApps.resolveActivity(Intent().setComponent(app.component), user)
+                        ?.getBadgedIcon(0)
+                drawable?.toBitmap(sizePx, sizePx)?.asImageBitmap()?.also { icons.put(key, it) }
+            } catch (e: SecurityException) {
+                Log.w(TAG, "Cannot load icon for ${app.key}", e)
+                null
+            }
         }
     }
 
@@ -182,7 +194,8 @@ class AppRepository(private val context: Context) {
 
     private val AppEntry.component get() = ComponentName(packageName, className)
 
-    private fun iconKey(app: AppEntry, sizePx: Int) = "${app.key}@${app.iconVersion}@$sizePx"
+    private fun iconKey(app: AppEntry, sizePx: Int, pack: IconPack?) =
+        "${app.key}@${app.iconVersion}@$sizePx@${pack?.id}"
 
     private companion object {
         const val TAG = "AppRepository"

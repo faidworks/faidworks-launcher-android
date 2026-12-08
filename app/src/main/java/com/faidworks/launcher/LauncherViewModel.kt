@@ -6,10 +6,12 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.faidworks.launcher.apps.AppEntry
+import com.faidworks.launcher.apps.IconPack
 import com.faidworks.launcher.apps.searchApps
 import com.faidworks.launcher.layout.Edge
 import com.faidworks.launcher.layout.GridSpec
@@ -19,16 +21,24 @@ import com.faidworks.launcher.layout.Span
 import com.faidworks.launcher.layout.add
 import com.faidworks.launcher.layout.addAnywhere
 import com.faidworks.launcher.layout.addWidget
+import com.faidworks.launcher.layout.fitTo
+import com.faidworks.launcher.layout.itemAt
 import com.faidworks.launcher.layout.move
+import com.faidworks.launcher.layout.newItem
+import com.faidworks.launcher.layout.putInFolder
 import com.faidworks.launcher.layout.resize
+import com.faidworks.launcher.layout.tidyFolders
+import com.faidworks.launcher.settings.LauncherSettings
 import com.faidworks.launcher.ui.DragState
+import com.faidworks.launcher.ui.Dragged
+import com.faidworks.launcher.ui.DropTarget
 import com.faidworks.launcher.widgets.defaultSpan
 import com.faidworks.launcher.widgets.smallestSpan
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-enum class Screen { HOME, DRAWER, WIDGETS }
+enum class Screen { HOME, DRAWER, WIDGETS, SETTINGS }
 
 /** A widget that has an id, but still needs the user's permission or setup. */
 class PendingWidget(val id: Int, val info: AppWidgetProviderInfo, val span: Span, val page: Int)
@@ -47,7 +57,16 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     var query by mutableStateOf("")
     val results: List<AppEntry>? by derivedStateOf { apps?.let { searchApps(it, query) } }
 
-    val grid = GridSpec()
+    private val settingsRepository = (application as LauncherApp).settings
+    var settings by mutableStateOf(LauncherSettings())
+        private set
+    val grid: GridSpec get() = settings.grid
+
+    /**
+     * The grid size as edited in the settings. It takes effect on leaving them, so that passing
+     * through a smaller size on the way does not rearrange the home screen.
+     */
+    var editedGrid by mutableStateOf(GridSpec())
 
     /** Null until loaded. From then on this is the truth and the database follows it. */
     var layout by mutableStateOf<List<HomeItem>?>(null)
@@ -74,16 +93,27 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     /** The widget that shows resize handles, if any. */
     val resizing: HomeItem? get() = resizingId?.let { id -> layout?.find { it.id == id } }
 
+    private var openFolderId by mutableStateOf<Long?>(null)
+    val openFolder: HomeItem? get() = openFolderId?.let { id -> layout?.find { it.id == id } }
+
+    /** Where to show the home screen menu, relative to the grid. Null while it is closed. */
+    var menuPosition by mutableStateOf<Offset?>(null)
+        private set
+
     private var widgetPage = 0
     var pendingWidget: PendingWidget? = null
         private set
 
     init {
         viewModelScope.launch {
-            val loaded = layoutRepository.load()
+            settings = settingsRepository.load()
+            reloadIconPack()
+            // Normally changes nothing, unless the app died between saving settings and layout.
+            val loaded = layoutRepository.load().fitTo(grid).tidyFolders()
             widgets.releaseAllExcept(loaded.mapNotNullTo(HashSet()) { it.widgetId })
             layout = loaded
             repository.apps.collect {
+                reloadIconPack()
                 apps = it
                 removeUninstalled()
             }
@@ -96,10 +126,27 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         show(Screen.DRAWER)
     }
 
-    /** Opens the widget picker, to add a widget to [page]. */
-    fun openWidgets(page: Int) {
+    /** Opens the menu for an empty spot on [page]. */
+    fun openMenu(page: Int, position: Offset) {
+        stopResizing()
         widgetPage = page
-        show(Screen.WIDGETS)
+        menuPosition = position
+    }
+
+    fun closeMenu() {
+        menuPosition = null
+    }
+
+    /** Opens the widget picker, to add a widget to the page that the menu was opened on. */
+    fun openWidgets() = show(Screen.WIDGETS)
+
+    fun openSettings() {
+        editedGrid = grid
+        show(Screen.SETTINGS)
+    }
+
+    fun openFolder(folder: HomeItem) {
+        openFolderId = folder.id
     }
 
     /** Closes whatever is in front of the plain home screen. */
@@ -107,12 +154,38 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     private fun show(next: Screen) {
         stopResizing()
+        closeMenu()
+        openFolderId = null
+        if (screen == Screen.SETTINGS && editedGrid != grid) {
+            changeSettings(settings.copy(grid = editedGrid))
+            layout?.let { update(it.fitTo(grid)) }
+        }
         screen = next
+    }
+
+    fun changeSettings(changed: LauncherSettings) {
+        val newPack = changed.iconPack != settings.iconPack
+        settings = changed
+        settingsRepository.save(changed)
+        if (newPack) viewModelScope.launch { reloadIconPack() }
+    }
+
+    /** Also picks up that the icon pack was updated or uninstalled. */
+    private suspend fun reloadIconPack() {
+        val wanted = settings.iconPack
+        val current = repository.iconPack
+        val pack = wanted?.let {
+            withContext(Dispatchers.IO) { IconPack.load(getApplication(), it, current) }
+        }
+        // The user may have picked another one while this was loading.
+        if (wanted == settings.iconPack) repository.iconPack = pack
     }
 
     fun onHomePressed() {
         drag.end()
-        if (screen == Screen.HOME && resizingId == null) requestedPage = 0
+        val nothingOpen = screen == Screen.HOME && resizing == null && openFolder == null &&
+            menuPosition == null
+        if (nothingOpen) requestedPage = 0
         showHome()
     }
 
@@ -133,6 +206,25 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     fun moveItem(item: HomeItem, to: Place) {
         layout?.let { update(it.move(item.id, to, grid)) }
+    }
+
+    /** The app or folder that [dragged] would be combined with at [target], if any. */
+    fun folderPartner(dragged: Dragged, target: DropTarget.Cell): HomeItem? {
+        if (!target.onIcon || dragged.source?.isApp == false) return null
+        return layout?.itemAt(target.place)
+            ?.takeIf { !it.isWidget && it.id != dragged.source?.id }
+    }
+
+    fun putInFolder(partner: HomeItem, dragged: Dragged) {
+        val items = layout ?: return
+        val added = dragged.source ?: dragged.app?.let(items::newItem) ?: return
+        update(items.putInFolder(partner.id, added))
+    }
+
+    fun renameFolder(folder: HomeItem, name: String) {
+        layout?.let { items ->
+            update(items.map { if (it.id == folder.id) it.copy(folderName = name) else it })
+        }
     }
 
     fun removeItem(item: HomeItem) {
@@ -183,7 +275,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     private suspend fun removeUninstalled() {
         val known = appsByKey.orEmpty()
-        val missing = layout.orEmpty().filter { it.appKey !in known }
+        val missing = layout.orEmpty().filter { !it.isFolder && it.appKey !in known }
         if (missing.isEmpty()) return
         val gone = withContext(Dispatchers.IO) {
             missing.filterNot {
@@ -195,7 +287,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         if (gone.isNotEmpty()) layout?.let { items -> update(items.filter { it.id !in gone }) }
     }
 
-    private fun update(items: List<HomeItem>) {
+    private fun update(changed: List<HomeItem>) {
+        val items = changed.tidyFolders()
         if (items == layout) return
         val kept = items.mapNotNullTo(HashSet()) { it.widgetId }
         layout.orEmpty().mapNotNull { it.widgetId }.filter { it !in kept }.forEach(widgets::release)

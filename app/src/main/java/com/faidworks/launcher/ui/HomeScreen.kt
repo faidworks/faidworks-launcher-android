@@ -1,5 +1,7 @@
 package com.faidworks.launcher.ui
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -9,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.displayCutoutPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,6 +25,8 @@ import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -32,6 +37,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -43,6 +49,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -54,13 +61,13 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.coerceAtMost
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.round
 import com.faidworks.launcher.LauncherViewModel
 import com.faidworks.launcher.R
 import com.faidworks.launcher.apps.AppEntry
 import com.faidworks.launcher.layout.Area
 import com.faidworks.launcher.layout.Container
 import com.faidworks.launcher.layout.HomeItem
-import com.faidworks.launcher.layout.Place
 import com.faidworks.launcher.layout.add
 import com.faidworks.launcher.layout.itemAt
 import com.faidworks.launcher.layout.landing
@@ -69,8 +76,8 @@ import kotlinx.coroutines.delay
 private val EdgeWidth = 28.dp
 private const val EDGE_HOLD_MS = 600L
 
-/** Below this height a cell has no space for a label under its icon. */
-private val MinLabelledCell = 80.dp
+/** Space that a cell needs besides its icon to fit a label below it. */
+private val LabelSpace = 28.dp
 
 @Composable
 fun HomeScreen(
@@ -84,12 +91,12 @@ fun HomeScreen(
     val drag = viewModel.drag
     val grid = viewModel.grid
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-    val target by remember(rtl) {
+    val target by remember(rtl, grid) {
         derivedStateOf {
             if (drag.dragged == null) null else drag.target(pagerState.currentPage, grid, rtl)
         }
     }
-    val landing = (target as? DropTarget.Cell)?.let { landingArea(viewModel, it.place) }
+    val landing = (target as? DropTarget.Cell)?.let { landingAt(viewModel, it) }
     val haptics = LocalHapticFeedback.current
     TurnPageAtEdge(drag, pagerState, rtl)
 
@@ -120,15 +127,15 @@ fun HomeScreen(
                 state = pagerState,
                 modifier = Modifier
                     .fillMaxSize()
-                    .pointerInput(viewModel, rtl) {
+                    .pointerInput(viewModel, rtl, grid) {
                         detectTapGestures(
-                            onLongPress = {
+                            onLongPress = { position ->
                                 val page = pagerState.currentPage
                                 val items = viewModel.layout
                                 // A widget may let touches through to here.
                                 if (items != null && items.itemAt(drag.homeCell(page, grid, rtl)) == null) {
                                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    viewModel.openWidgets(page)
+                                    viewModel.openMenu(page, position)
                                 }
                             },
                         )
@@ -147,6 +154,11 @@ fun HomeScreen(
                     .padding(horizontal = 12.dp)
                     .onGloballyPositioned { drag.gridBounds = it.boundsInRoot() },
             )
+            viewModel.menuPosition?.let {
+                Box(Modifier.align(AbsoluteAlignment.TopLeft).absoluteOffset { it.round() }) {
+                    HomeMenu(viewModel)
+                }
+            }
             viewModel.resizing?.takeIf { it.place.page == pagerState.currentPage }?.let {
                 ResizeFrame(viewModel, it, rtl, Modifier.fillMaxSize().padding(horizontal = 12.dp))
             }
@@ -166,7 +178,7 @@ fun HomeScreen(
             viewModel, widgetViews, Container.DOCK, 0, grid.dockColumns, 1, landing, onLaunch,
             Modifier
                 .fillMaxWidth()
-                .height(68.dp)
+                .height(viewModel.settings.iconSize + 16.dp)
                 .padding(horizontal = 12.dp)
                 .onGloballyPositioned { drag.dockBounds = it.boundsInRoot() },
         )
@@ -191,13 +203,46 @@ fun HomeScreen(
     }
 }
 
-private fun landingArea(viewModel: LauncherViewModel, to: Place): Area? {
+/** Where a dragged item would go. [inFolder] means into a folder with what is there already. */
+private data class Landing(val area: Area, val inFolder: Boolean)
+
+private fun landingAt(viewModel: LauncherViewModel, target: DropTarget.Cell): Landing? {
     val dragged = viewModel.drag.dragged ?: return null
     val items = viewModel.layout ?: return null
-    return if (dragged.source != null) {
-        items.landing(dragged.source, to, viewModel.grid)
+    viewModel.folderPartner(dragged, target)?.let { return Landing(it.area, inFolder = true) }
+    val area = if (dragged.source != null) {
+        items.landing(dragged.source, target.place, viewModel.grid)
     } else {
-        dragged.app?.let { items.add(it, to, viewModel.grid) }?.last()?.area
+        dragged.app?.let { items.add(it, target.place, viewModel.grid) }?.last()?.area
+    }
+    return area?.let { Landing(it, inFolder = false) }
+}
+
+@Composable
+private fun HomeMenu(viewModel: LauncherViewModel) {
+    val context = LocalContext.current
+    val wallpaper = stringResource(R.string.wallpaper)
+    DropdownMenu(expanded = true, onDismissRequest = viewModel::closeMenu) {
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.widgets)) },
+            onClick = viewModel::openWidgets,
+        )
+        DropdownMenuItem(
+            text = { Text(wallpaper) },
+            onClick = {
+                viewModel.closeMenu()
+                val pick = Intent(Intent.ACTION_SET_WALLPAPER)
+                try {
+                    context.startActivity(Intent.createChooser(pick, wallpaper))
+                } catch (_: ActivityNotFoundException) {
+                    // Nothing on this device can set a wallpaper.
+                }
+            },
+        )
+        DropdownMenuItem(
+            text = { Text(stringResource(R.string.settings)) },
+            onClick = viewModel::openSettings,
+        )
     }
 }
 
@@ -210,7 +255,7 @@ private fun CellGrid(
     page: Int,
     columns: Int,
     rows: Int,
-    landing: Area?,
+    landing: Landing?,
     onLaunch: (AppEntry) -> Unit,
     modifier: Modifier,
 ) {
@@ -218,8 +263,10 @@ private fun CellGrid(
         .filter { it.place.container == container && it.place.page == page }
     BoxWithConstraints(modifier) {
         val cell = DpSize(maxWidth / columns, maxHeight / rows)
-        val showLabels = container == Container.HOME && cell.height >= MinLabelledCell
-        val iconSize = IconSize.coerceAtMost(cell.height - 8.dp).coerceAtMost(cell.width - 8.dp)
+        val wantedSize = viewModel.settings.iconSize
+        val showLabels = container == Container.HOME && viewModel.settings.showLabels &&
+            cell.height >= wantedSize + LabelSpace
+        val iconSize = wantedSize.coerceAtMost(cell.height - 8.dp).coerceAtMost(cell.width - 8.dp)
         items.forEach { item ->
             key(item.id) {
                 Box(Modifier.cellArea(item.area, cell), contentAlignment = Alignment.Center) {
@@ -231,8 +278,9 @@ private fun CellGrid(
                 }
             }
         }
-        if (landing != null && landing.place.container == container && landing.place.page == page) {
-            Box(Modifier.cellArea(landing, cell).dropHighlight())
+        val place = landing?.area?.place
+        if (place?.container == container && place.page == page) {
+            Box(Modifier.cellArea(landing.area, cell).dropHighlight(landing.inFolder))
         }
     }
 }
@@ -251,22 +299,28 @@ private fun HomeCell(
     onLaunch: (AppEntry) -> Unit,
 ) {
     val apps = viewModel.appsByKey ?: return
-    // Null for an app that is installed but disabled or otherwise out of reach for now.
+    // Null for a folder, and for an app that is installed but disabled or out of reach for now.
     val app = apps[item.appKey]
     val isDragged = viewModel.drag.dragged?.source?.id == item.id
-    AppCell(
-        app = app,
-        label = app?.label ?: stringResource(R.string.unavailable),
-        repository = viewModel.repository,
-        onClick = { app?.let(onLaunch) },
+    IconCell(
+        label = when {
+            item.isFolder -> folderLabel(item)
+            else -> app?.label ?: stringResource(R.string.unavailable)
+        },
+        onClick = { if (item.isFolder) viewModel.openFolder(item) else app?.let(onLaunch) },
         onLongClick = { viewModel.drag.pickUp(Dragged(app, item)) },
         actionLabel = stringResource(R.string.remove),
         onAction = { viewModel.removeItem(item) },
         modifier = Modifier.alpha(if (isDragged) 0.3f else 1f),
-        iconSize = iconSize,
         showLabel = showLabel,
         labelStyle = wallpaperTextStyle(),
-    )
+    ) {
+        if (item.isFolder) {
+            FolderIcon(viewModel, item, iconSize)
+        } else {
+            AppIcon(app, viewModel.repository, iconSize)
+        }
+    }
 }
 
 @Composable
@@ -329,10 +383,10 @@ private fun TurnPageAtEdge(drag: DragState, pagerState: PagerState, rtl: Boolean
 }
 
 @Composable
-private fun Modifier.dropHighlight(): Modifier {
+private fun Modifier.dropHighlight(strong: Boolean): Modifier {
     val shape = RoundedCornerShape(16.dp)
     return padding(2.dp)
-        .background(Color.White.copy(alpha = 0.15f), shape)
+        .background(Color.White.copy(alpha = if (strong) 0.45f else 0.15f), shape)
         .border(1.5.dp, Color.White.copy(alpha = 0.7f), shape)
 }
 

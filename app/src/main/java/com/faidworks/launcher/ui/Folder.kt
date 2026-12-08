@@ -1,0 +1,149 @@
+package com.faidworks.launcher.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.faidworks.launcher.LauncherViewModel
+import com.faidworks.launcher.R
+import com.faidworks.launcher.apps.AppEntry
+import com.faidworks.launcher.layout.HomeItem
+import com.faidworks.launcher.layout.inFolder
+
+@Composable
+fun folderLabel(folder: HomeItem): String =
+    folder.folderName?.ifBlank { null } ?: stringResource(R.string.folder)
+
+/** Shows the folder's first four apps. */
+@Composable
+fun FolderIcon(viewModel: LauncherViewModel, folder: HomeItem, size: Dp) {
+    val apps = viewModel.layout.orEmpty().inFolder(folder.id).take(4)
+    Column(
+        modifier = Modifier
+            .size(size)
+            .background(
+                MaterialTheme.colorScheme.surface.copy(alpha = 0.7f),
+                RoundedCornerShape(size * 0.3f),
+            )
+            .padding(size * 0.12f),
+        verticalArrangement = Arrangement.SpaceBetween,
+    ) {
+        apps.chunked(2).forEach { row ->
+            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+                row.forEach {
+                    AppIcon(viewModel.appsByKey?.get(it.appKey), viewModel.repository, size * 0.35f)
+                }
+            }
+        }
+    }
+}
+
+/** An open folder over the home screen. A tap beside it closes it. */
+@Composable
+fun FolderPopup(viewModel: LauncherViewModel, folder: HomeItem, onLaunch: (AppEntry) -> Unit) {
+    val iconSize = viewModel.settings.iconSize
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.5f))
+            .pointerInput(viewModel) { detectTapGestures { viewModel.showHome() } }
+            .safeDrawingPadding()
+            .padding(24.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Surface(
+            modifier = Modifier
+                .widthIn(max = 420.dp)
+                // Keeps taps between the icons from closing the folder.
+                .pointerInput(Unit) { detectTapGestures {} },
+            shape = RoundedCornerShape(28.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        ) {
+            Column(Modifier.padding(16.dp)) {
+                FolderName(viewModel, folder)
+                LazyVerticalGrid(
+                    columns = GridCells.Adaptive(iconSize + 28.dp),
+                    modifier = Modifier.heightIn(max = 420.dp),
+                ) {
+                    items(viewModel.layout.orEmpty().inFolder(folder.id), key = { it.id }) { item ->
+                        val app = viewModel.appsByKey?.get(item.appKey)
+                        IconCell(
+                            label = app?.label ?: stringResource(R.string.unavailable),
+                            onClick = { app?.let(onLaunch) },
+                            onLongClick = { viewModel.drag.pickUp(Dragged(app, item)) },
+                            actionLabel = stringResource(R.string.remove),
+                            onAction = { viewModel.removeItem(item) },
+                            modifier = Modifier.padding(vertical = 8.dp),
+                        ) {
+                            AppIcon(app, viewModel.repository, iconSize)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FolderName(viewModel: LauncherViewModel, folder: HomeItem) {
+    val focusManager = LocalFocusManager.current
+    var name by remember(folder.id) { mutableStateOf(folder.folderName.orEmpty()) }
+    TextField(
+        value = name,
+        onValueChange = {
+            name = it
+            viewModel.renameFolder(folder, it.trim())
+        },
+        modifier = Modifier.fillMaxWidth(),
+        textStyle = MaterialTheme.typography.titleMedium.copy(textAlign = TextAlign.Center),
+        placeholder = {
+            Text(stringResource(R.string.folder_name), Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+        },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(
+            capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done,
+        ),
+        keyboardActions = KeyboardActions(onDone = { focusManager.clearFocus() }),
+        colors = TextFieldDefaults.colors(
+            focusedContainerColor = Color.Transparent,
+            unfocusedContainerColor = Color.Transparent,
+            unfocusedIndicatorColor = Color.Transparent,
+        ),
+    )
+}

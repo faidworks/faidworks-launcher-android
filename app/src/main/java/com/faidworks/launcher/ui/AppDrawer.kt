@@ -32,6 +32,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import com.faidworks.launcher.R
@@ -45,6 +46,7 @@ fun AppDrawer(
     onQueryChange: (String) -> Unit,
     focusSearch: Boolean,
     repository: AppRepository,
+    iconSize: Dp,
     onLaunch: (AppEntry) -> Unit,
     onLongPress: (AppEntry) -> Unit,
     onAddToHome: (AppEntry) -> Unit,
@@ -97,22 +99,22 @@ fun AppDrawer(
                 )
             }
             LazyVerticalGrid(
-                columns = GridCells.Adaptive(80.dp),
+                columns = GridCells.Adaptive(iconSize + 28.dp),
                 modifier = Modifier.fillMaxSize().nestedScroll(closeOnPull),
                 state = gridState,
                 contentPadding = PaddingValues(8.dp),
             ) {
                 items(apps.orEmpty(), key = { it.key }) { app ->
-                    AppCell(
-                        app = app,
+                    IconCell(
                         label = app.label,
-                        repository = repository,
                         onClick = { onLaunch(app) },
                         onLongClick = { onLongPress(app) },
                         actionLabel = stringResource(R.string.add_to_home),
                         onAction = { onAddToHome(app) },
                         modifier = Modifier.padding(vertical = 8.dp),
-                    )
+                    ) {
+                        AppIcon(app, repository, iconSize)
+                    }
                 }
             }
         }

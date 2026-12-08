@@ -1,0 +1,109 @@
+package com.faidworks.launcher.settings
+
+import android.content.Context
+import android.util.Log
+import androidx.datastore.core.IOException
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import com.faidworks.launcher.layout.GridSpec
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+
+data class LauncherSettings(
+    val grid: GridSpec = GridSpec(),
+    val iconPercent: Int = 100,
+    val showLabels: Boolean = true,
+    /** Package name of the icon pack. Null for the apps' own icons. */
+    val iconPack: String? = null,
+) {
+    companion object {
+        val Columns = 3..8
+        val Rows = 3..9
+        val DockColumns = 3..8
+        val IconPercent = 70..130
+    }
+}
+
+private val Context.dataStore by preferencesDataStore(
+    name = "settings",
+    corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
+)
+
+class SettingsRepository(private val context: Context) {
+    private val pending = Channel<LauncherSettings>(Channel.CONFLATED)
+
+    init {
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            for (settings in pending) {
+                try {
+                    write(settings)
+                } catch (e: IOException) {
+                    Log.w(TAG, "Cannot save settings", e)
+                }
+            }
+        }
+    }
+
+    suspend fun load(): LauncherSettings {
+        val stored = try {
+            context.dataStore.data.first()
+        } catch (e: IOException) {
+            Log.w(TAG, "Cannot read settings", e)
+            emptyPreferences()
+        }
+        return stored.toSettings()
+    }
+
+    /** Saves in the background. Only the newest of several waiting changes is written. */
+    fun save(settings: LauncherSettings) {
+        pending.trySend(settings)
+    }
+
+    private suspend fun write(settings: LauncherSettings) {
+        context.dataStore.edit {
+            it[COLUMNS] = settings.grid.columns
+            it[ROWS] = settings.grid.rows
+            it[DOCK_COLUMNS] = settings.grid.dockColumns
+            it[ICON_PERCENT] = settings.iconPercent
+            it[SHOW_LABELS] = settings.showLabels
+            if (settings.iconPack == null) it.remove(ICON_PACK) else it[ICON_PACK] = settings.iconPack
+        }
+    }
+
+    private fun Preferences.toSettings(): LauncherSettings {
+        val default = LauncherSettings()
+        fun int(key: Preferences.Key<Int>, fallback: Int, range: IntRange) =
+            (this[key] ?: fallback).coerceIn(range)
+        return LauncherSettings(
+            grid = GridSpec(
+                columns = int(COLUMNS, default.grid.columns, LauncherSettings.Columns),
+                rows = int(ROWS, default.grid.rows, LauncherSettings.Rows),
+                dockColumns =
+                    int(DOCK_COLUMNS, default.grid.dockColumns, LauncherSettings.DockColumns),
+            ),
+            iconPercent = int(ICON_PERCENT, default.iconPercent, LauncherSettings.IconPercent),
+            showLabels = this[SHOW_LABELS] ?: default.showLabels,
+            iconPack = this[ICON_PACK],
+        )
+    }
+
+    private companion object {
+        const val TAG = "SettingsRepository"
+        val COLUMNS = intPreferencesKey("columns")
+        val ROWS = intPreferencesKey("rows")
+        val DOCK_COLUMNS = intPreferencesKey("dock_columns")
+        val ICON_PERCENT = intPreferencesKey("icon_percent")
+        val SHOW_LABELS = booleanPreferencesKey("show_labels")
+        val ICON_PACK = stringPreferencesKey("icon_pack")
+    }
+}

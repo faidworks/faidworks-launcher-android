@@ -8,9 +8,12 @@ import androidx.room.PrimaryKey
 import com.faidworks.launcher.apps.AppEntry
 import com.faidworks.launcher.apps.appKey
 
-enum class Container { HOME, DOCK }
+enum class Container { HOME, DOCK, FOLDER }
 
-/** One cell. The dock is a single row, so its page and row are always 0. */
+/**
+ * One cell. The dock is a single row, so its page and row are always 0. In a folder, the page is the
+ * id of the folder's own item, the column is the position and the row is always 0.
+ */
 data class Place(val container: Container, val page: Int, val column: Int, val row: Int)
 
 data class Span(val columns: Int, val rows: Int) {
@@ -30,7 +33,10 @@ data class Area(val place: Place, val span: Span = Span.Single) {
         }
 }
 
-/** An app icon, or a widget if [widgetId] is set. Then the class is the widget's provider. */
+/**
+ * An app icon, a widget or a folder. For a widget, [widgetId] is set and the class is its provider.
+ * For a folder, [folderName] is set, though it may be empty, and there is no package or class.
+ */
 @Entity(
     tableName = "home_items",
     indices = [Index("container", "page", "column", "row", unique = true)],
@@ -44,9 +50,12 @@ data class HomeItem(
     val widgetId: Int? = null,
     @ColumnInfo(defaultValue = "1") val columnSpan: Int = 1,
     @ColumnInfo(defaultValue = "1") val rowSpan: Int = 1,
+    val folderName: String? = null,
 ) {
     val appKey: String get() = appKey(packageName, className, userSerial)
     val isWidget: Boolean get() = widgetId != null
+    val isFolder: Boolean get() = folderName != null
+    val isApp: Boolean get() = !isWidget && !isFolder
     val area: Area get() = Area(place, Span(columnSpan, rowSpan))
 
     fun withArea(area: Area) =
@@ -57,6 +66,17 @@ data class GridSpec(val columns: Int = 4, val rows: Int = 5, val dockColumns: In
     fun cells(container: Container, page: Int): List<Place> = when (container) {
         Container.DOCK -> List(dockColumns) { Place(container, 0, it, 0) }
         Container.HOME -> List(rows * columns) { Place(container, page, it % columns, it / columns) }
+        Container.FOLDER -> emptyList()
+    }
+
+    fun contains(area: Area): Boolean {
+        val endColumn = area.place.column + area.span.columns
+        val endRow = area.place.row + area.span.rows
+        return when (area.place.container) {
+            Container.DOCK -> endColumn <= dockColumns && endRow <= 1
+            Container.HOME -> endColumn <= columns && endRow <= rows
+            Container.FOLDER -> true
+        }
     }
 }
 
@@ -72,11 +92,13 @@ fun List<HomeItem>.itemAt(place: Place): HomeItem? = find { place in it.area.cel
 
 /**
  * Where an item ends up when dropped on [to], or null if it cannot go there. An icon dropped on
- * another icon takes its cell, as [move] swaps them. Anything else goes to the closest free area.
+ * another icon takes its cell, as [move] swaps them, unless it comes from a folder. Anything else
+ * goes to the closest free area.
  */
 fun List<HomeItem>.landing(item: HomeItem, to: Place, grid: GridSpec): Area? {
     if (item.isWidget && to.container == Container.DOCK) return null
-    if (!item.isWidget && itemAt(to)?.isWidget == false) return Area(to)
+    val canSwap = !item.isWidget && item.place.container != Container.FOLDER
+    if (canSwap && itemAt(to)?.isWidget == false) return Area(to)
     return closestFree(Area(to, item.area.span), grid, ignoredId = item.id)
 }
 
@@ -96,6 +118,69 @@ fun List<HomeItem>.move(id: Long, to: Place, grid: GridSpec): List<HomeItem> {
 fun List<HomeItem>.add(app: AppEntry, at: Place, grid: GridSpec): List<HomeItem>? {
     val area = closestFree(Area(at), grid) ?: return null
     return plus(app.toItem(nextId(), area.place))
+}
+
+/** A new item for an app. It has no place yet, so it must go through [putInFolder]. */
+fun List<HomeItem>.newItem(app: AppEntry): HomeItem =
+    app.toItem(nextId(), Place(Container.FOLDER, 0, 0, 0))
+
+/** The apps in a folder, in order. */
+fun List<HomeItem>.inFolder(folderId: Long): List<HomeItem> =
+    filter { it.place.container == Container.FOLDER && it.place.page == folderId.toInt() }
+        .sortedBy { it.place.column }
+
+/**
+ * Puts an app into the folder [targetId]. If that is an app too, a folder with both takes its
+ * place. [added] may be new or already on the home screen.
+ */
+fun List<HomeItem>.putInFolder(targetId: Long, added: HomeItem): List<HomeItem> {
+    val target = find { it.id == targetId } ?: return this
+    if (!added.isApp || target.isWidget || target.id == added.id) return this
+    var items = filter { it.id != added.id }
+    var folder = target
+    if (target.isApp) {
+        folder = HomeItem(
+            maxOf(nextId(), added.id + 1), "", "", 0, target.place, folderName = "",
+        )
+        items = items.map {
+            if (it.id == target.id) it.copy(place = folderPlace(folder.id, 0)) else it
+        } + folder
+    }
+    val position = items.inFolder(folder.id).lastOrNull()?.let { it.place.column + 1 } ?: 0
+    return items + added.copy(place = folderPlace(folder.id, position))
+}
+
+/**
+ * Cleans up after items were moved or removed: a folder with one app turns into that app, an empty
+ * folder goes away, and so do the apps of a folder that was removed.
+ */
+fun List<HomeItem>.tidyFolders(): List<HomeItem> =
+    filter { it.place.container != Container.FOLDER }.flatMap { item ->
+        if (!item.isFolder) return@flatMap listOf(item)
+        val apps = inFolder(item.id)
+        when (apps.size) {
+            0 -> emptyList()
+            1 -> listOf(apps.single().copy(place = item.place))
+            else -> apps.mapIndexed { i, app -> app.copy(place = folderPlace(item.id, i)) } + item
+        }
+    }
+
+/**
+ * Adapts the layout to another grid size. Items that still fit stay where they are. The others are
+ * shrunk if needed and go to the closest free area, or to a later page.
+ */
+fun List<HomeItem>.fitTo(grid: GridSpec): List<HomeItem> {
+    val (fitting, others) = partition { grid.contains(it.area) }
+    return others
+        .sortedWith(compareBy({ it.place.page }, { it.place.row }, { it.place.column }))
+        .fold(fitting) { items, item ->
+            val span = Span(
+                item.columnSpan.coerceAtMost(grid.columns), item.rowSpan.coerceAtMost(grid.rows),
+            )
+            val area = items.closestFree(Area(item.place, span), grid)
+                ?: items.firstFree(span, item.place.page, grid)
+            items + item.withArea(area)
+        }
 }
 
 /** Adds an app to the first free home screen cell, on a new page if all are full. */
@@ -162,6 +247,9 @@ private fun List<HomeItem>.firstFree(span: Span, fromPage: Int, grid: GridSpec):
     (fromPage..maxOf(fromPage, pageCount())).firstNotNullOf {
         closestFree(Area(Place(Container.HOME, it, 0, 0), span), grid)
     }
+
+private fun folderPlace(folderId: Long, position: Int) =
+    Place(Container.FOLDER, folderId.toInt(), position, 0)
 
 private fun List<HomeItem>.nextId() = (maxOfOrNull { it.id } ?: 0) + 1
 

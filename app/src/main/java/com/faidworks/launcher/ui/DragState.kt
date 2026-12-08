@@ -29,7 +29,8 @@ class Dragged(
 )
 
 sealed interface DropTarget {
-    data class Cell(val place: Place) : DropTarget
+    /** [onIcon] is true over the middle of the cell, where an icon there would be. */
+    data class Cell(val place: Place, val onIcon: Boolean) : DropTarget
     data object Remove : DropTarget
 }
 
@@ -74,10 +75,16 @@ class DragState {
         removeBounds.contains(pointer) -> DropTarget.Remove
         pointer.y in dockBounds.top..<dockBounds.bottom -> {
             val (column, _) = cellAt(dockBounds, grid.dockColumns, 1, pointer, rtl)
-            DropTarget.Cell(Place(Container.DOCK, 0, column, 0))
+            DropTarget.Cell(
+                Place(Container.DOCK, 0, column, 0),
+                isInMiddle(dockBounds, grid.dockColumns, 1, pointer),
+            )
         }
         pointer.y in gridBounds.top..<gridBounds.bottom ->
-            DropTarget.Cell(homeCell(page, grid, rtl).minus(grabbedCell(grid, rtl)))
+            DropTarget.Cell(
+                homeCell(page, grid, rtl).minus(grabbedCell(grid, rtl)),
+                isInMiddle(gridBounds, grid.columns, grid.rows, pointer),
+            )
         else -> null
     }
 
@@ -143,4 +150,11 @@ internal fun cellAt(
     val fromLeft = ((point.x - bounds.left) / bounds.width * columns).toInt().coerceIn(0, columns - 1)
     val row = ((point.y - bounds.top) / bounds.height * rows).toInt().coerceIn(0, rows - 1)
     return (if (rtl) columns - 1 - fromLeft else fromLeft) to row
+}
+
+/** Whether [point] is in the middle half of a cell, both ways. */
+internal fun isInMiddle(bounds: Rect, columns: Int, rows: Int, point: Offset): Boolean {
+    val x = (point.x - bounds.left) / bounds.width * columns
+    val y = (point.y - bounds.top) / bounds.height * rows
+    return x in 0f..columns.toFloat() && x % 1 in 0.25f..0.75f && y % 1 in 0.2f..0.8f
 }
