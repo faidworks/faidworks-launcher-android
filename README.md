@@ -18,7 +18,7 @@ Early development: usable, but many features are still missing.
 - Hidden apps, which a long press on a drawer tab shows until the drawer closes
 - Backup and restore to a file
 - Layout stored locally on the device
-- Work profile support, with an optional separate drawer tab
+- Work profile support, with an optional separate drawer tab that can also turn the profile on and off
 
 ## Planned
 

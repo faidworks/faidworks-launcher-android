@@ -131,7 +131,7 @@ fun SettingsScreen(viewModel: LauncherViewModel, onBackUp: () -> Unit, onRestore
             SwitchSetting(stringResource(R.string.drawer_search), settings.drawerSearch) {
                 viewModel.changeSettings(settings.copy(drawerSearch = it))
             }
-            if (viewModel.apps.orEmpty().any { it.isWork }) {
+            if (viewModel.workProfileOn != null) {
                 SwitchSetting(stringResource(R.string.work_tab), settings.workTab) {
                     viewModel.changeSettings(settings.copy(workTab = it))
                 }

@@ -150,6 +150,22 @@ class AppRepository(private val context: Context) {
             }
     }
 
+    private fun workProfile(): UserHandle? = launcherApps.profiles.firstOrNull(::isWorkProfile)
+
+    /** Whether the work profile is on, or null if there is none. Its apps cannot run while off. */
+    suspend fun isWorkProfileOn(): Boolean? = withContext(Dispatchers.IO) {
+        workProfile()?.let { !userManager.isQuietModeEnabled(it) }
+    }
+
+    /**
+     * Turns the work profile on or off, for which Android may first ask for the screen lock.
+     * Returns false if this is not allowed, as only the default launcher may do it.
+     */
+    suspend fun setWorkProfileOn(on: Boolean): Boolean = withContext(Dispatchers.IO) {
+        val user = workProfile() ?: return@withContext false
+        attempt("switch work profile") { userManager.requestQuietModeEnabled(!on, user) }
+    }
+
     private fun isWorkProfile(user: UserHandle): Boolean {
         if (user == Process.myUserHandle()) return false
         // Before Android 15 there is no way to tell, but other kinds of profile were rare.

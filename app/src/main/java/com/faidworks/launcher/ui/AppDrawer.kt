@@ -4,6 +4,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -17,6 +18,7 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -27,6 +29,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -38,6 +41,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
@@ -71,6 +75,8 @@ fun AppDrawer(
     showSearch: Boolean,
     focusSearch: Boolean,
     showTabs: Boolean,
+    workProfileOn: Boolean,
+    onWorkProfileChange: (Boolean) -> Unit,
     showHidden: Boolean,
     onShowHiddenChange: (Boolean) -> Unit,
     repository: AppRepository,
@@ -143,7 +149,17 @@ fun AppDrawer(
             if (showTabs && query.isBlank()) {
                 DrawerTabs(pagerState, showHidden, onShowHiddenChange)
                 HorizontalPager(pagerState, Modifier.fillMaxSize()) { page ->
-                    grid(if (page == 0) personalApps else workApps, if (page == 0) gridState else workGridState)
+                    if (page == 0) {
+                        grid(personalApps, gridState)
+                    } else {
+                        Column {
+                            WorkProfileSwitch(workProfileOn, onWorkProfileChange)
+                            // Dimmed while off. Android offers to turn it on if one is opened.
+                            Box(if (workProfileOn) Modifier else Modifier.alpha(0.4f)) {
+                                grid(workApps, workGridState)
+                            }
+                        }
+                    }
                 }
             } else {
                 grid(apps.orEmpty(), gridState)
@@ -213,6 +229,20 @@ private fun DrawerTab(
                 trailingIcon = { Checkbox(checked = showHidden, onCheckedChange = null) },
             )
         }
+    }
+}
+
+@Composable
+private fun WorkProfileSwitch(on: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .toggleable(on, role = Role.Switch, onValueChange = onChange)
+            .padding(horizontal = 24.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(stringResource(R.string.work_profile), Modifier.weight(1f))
+        Switch(checked = on, onCheckedChange = null)
     }
 }
 

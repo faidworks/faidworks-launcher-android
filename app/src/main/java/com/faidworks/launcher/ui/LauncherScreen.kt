@@ -16,6 +16,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
@@ -32,6 +33,7 @@ import com.faidworks.launcher.apps.AppEntry
 import com.faidworks.launcher.apps.AppShortcut
 import com.faidworks.launcher.gestures.Gesture
 import com.faidworks.launcher.layout.pageCount
+import kotlinx.coroutines.launch
 
 internal val SwipeThreshold = 48.dp
 
@@ -50,6 +52,7 @@ fun LauncherScreen(
     onRestore: () -> Unit,
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val shortcutIconPx = with(LocalDensity.current) { 24.dp.roundToPx() }
     val drag = viewModel.drag
@@ -131,8 +134,15 @@ fun LauncherScreen(
                 // Also shown if the user asked to search, from the home screen or by gesture.
                 showSearch = viewModel.settings.drawerSearch || viewModel.focusSearch,
                 focusSearch = viewModel.focusSearch,
-                // Counts hidden apps too: the tabs are where the user can show those.
-                showTabs = viewModel.settings.workTab && viewModel.apps.orEmpty().any { it.isWork },
+                showTabs = viewModel.settings.workTab && viewModel.workProfileOn != null,
+                workProfileOn = viewModel.workProfileOn == true,
+                onWorkProfileChange = { on ->
+                    scope.launch {
+                        if (!viewModel.switchWorkProfile(on)) {
+                            Toast.makeText(context, R.string.work_profile_failed, Toast.LENGTH_LONG).show()
+                        }
+                    }
+                },
                 showHidden = viewModel.showHidden,
                 onShowHiddenChange = { viewModel.showHidden = it },
                 repository = viewModel.repository,

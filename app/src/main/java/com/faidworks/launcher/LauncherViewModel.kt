@@ -70,6 +70,10 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         apps?.let { all -> searchApps(if (showHidden) all else all.filterNot(::isHidden), query) }
     }
 
+    /** Null if there is no work profile. */
+    var workProfileOn by mutableStateOf<Boolean?>(null)
+        private set
+
     /** Whether the drawer includes hidden apps. Lasts until the drawer is opened again. */
     var showHidden by mutableStateOf(false)
 
@@ -141,6 +145,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             layout = loaded
             repository.apps.collect {
                 reloadIconPack()
+                workProfileOn = repository.isWorkProfileOn()
                 apps = it
                 removeUninstalled()
             }
@@ -159,6 +164,14 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     fun dismissHint() {
         // Before the layout is there, the settings may not be loaded either.
         if (settings.showHint && layout != null) changeSettings(settings.copy(showHint = false))
+    }
+
+    /** Returns false if Android does not allow it. */
+    suspend fun switchWorkProfile(on: Boolean): Boolean {
+        val allowed = repository.setWorkProfileOn(on)
+        // If Android asks for the screen lock first, the change arrives with the app list later.
+        workProfileOn = repository.isWorkProfileOn()
+        return allowed
     }
 
     fun isHidden(app: AppEntry): Boolean = app.key in settings.hiddenApps
