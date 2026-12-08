@@ -38,6 +38,7 @@ fun Backup.toJson(): String {
         .putOpt("iconPack", settings.iconPack)
         .put("themedIcons", settings.themedIcons)
         .put("gestures", gestures)
+        .put("foldersFirst", settings.foldersFirst)
         .put("workTab", settings.workTab)
         .put("homeSearch", settings.homeSearch)
         .put("drawerSearch", settings.drawerSearch)
@@ -110,6 +111,7 @@ private fun parseSettings(json: JSONObject): LauncherSettings {
         },
         hiddenApps = List(hidden.length()) { hidden.getString(it) }.toSet(),
         drawerFolders = json.optJSONArray("drawerFolders")?.let(::parseDrawerFolders).orEmpty(),
+        foldersFirst = json.optBoolean("foldersFirst", default.foldersFirst),
         workTab = json.optBoolean("workTab", default.workTab),
         homeSearch = json.optBoolean("homeSearch", default.homeSearch),
         drawerSearch = json.optBoolean("drawerSearch", default.drawerSearch),

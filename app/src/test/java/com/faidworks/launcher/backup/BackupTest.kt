@@ -29,6 +29,7 @@ class BackupTest {
         ),
         hiddenApps = setOf("a/b#0", "c/d#10"),
         drawerFolders = listOf(DrawerFolder(2, "Games", setOf("e/f#0", "g/h#10")), DrawerFolder(1, "", setOf("i/j#0"))),
+        foldersFirst = false,
         workTab = false,
         homeSearch = false,
         drawerSearch = false,

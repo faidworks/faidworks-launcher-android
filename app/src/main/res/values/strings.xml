@@ -118,4 +118,6 @@
     <string name="new_folder">New folder</string>
     <string name="create">Create</string>
     <string name="delete_folder">Delete folder, keep apps</string>
+    <string name="folders_first">Folders first</string>
+    <string name="folders_first_note">Turn off to show folders after the apps.</string>
 </resources>

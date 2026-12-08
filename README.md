@@ -12,7 +12,7 @@ Early development: usable, but many features are still missing.
 - Home screen pages and a dock, arranged by drag and drop
 - Widgets that can be moved and resized
 - Folders, whose apps can be rearranged by dragging
-- Separate folders in the app drawer
+- Separate folders in the app drawer, before or after the apps
 - Notification dots
 - App shortcuts, hide, app info and uninstall from the menu of each icon
 - Themed icons, icon packs, adjustable icon sizes, spacing and grids for the home screen and drawer

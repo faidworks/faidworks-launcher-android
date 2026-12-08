@@ -48,6 +48,8 @@ data class LauncherSettings(
     /** Keys of apps to leave out of the drawer. */
     val hiddenApps: Set<String> = emptySet(),
     val drawerFolders: List<DrawerFolder> = emptyList(),
+    /** Whether folders come before the apps in the drawer instead of after them. */
+    val foldersFirst: Boolean = true,
     /** Whether work apps get their own tab in the drawer instead of being mixed in. */
     val workTab: Boolean = true,
     val homeSearch: Boolean = true,
@@ -145,6 +147,7 @@ class SettingsRepository(private val context: Context) {
             settings.gestures.forEach { (gesture, action) -> it[gesture.key] = action.name }
             it[HIDDEN_APPS] = settings.hiddenApps
             it[DRAWER_FOLDERS] = settings.drawerFolders.toJson().toString()
+            it[FOLDERS_FIRST] = settings.foldersFirst
             it[WORK_TAB] = settings.workTab
             it[HOME_SEARCH] = settings.homeSearch
             it[DRAWER_SEARCH] = settings.drawerSearch
@@ -182,6 +185,7 @@ class SettingsRepository(private val context: Context) {
             },
             hiddenApps = this[HIDDEN_APPS].orEmpty(),
             drawerFolders = this[DRAWER_FOLDERS]?.let(::readFolders).orEmpty(),
+            foldersFirst = this[FOLDERS_FIRST] ?: default.foldersFirst,
             workTab = this[WORK_TAB] ?: default.workTab,
             homeSearch = this[HOME_SEARCH] ?: default.homeSearch,
             drawerSearch = this[DRAWER_SEARCH] ?: default.drawerSearch,
@@ -215,6 +219,7 @@ class SettingsRepository(private val context: Context) {
         val THEMED_ICONS = booleanPreferencesKey("themed_icons")
         val HIDDEN_APPS = stringSetPreferencesKey("hidden_apps")
         val DRAWER_FOLDERS = stringPreferencesKey("drawer_folders")
+        val FOLDERS_FIRST = booleanPreferencesKey("folders_first")
         val WORK_TAB = booleanPreferencesKey("work_tab")
         val HOME_SEARCH = booleanPreferencesKey("home_search")
         val DRAWER_SEARCH = booleanPreferencesKey("drawer_search")

@@ -150,6 +150,7 @@ fun LauncherScreen(
                 },
                 onPrivateSettings = onPrivateSettings,
                 folders = viewModel.settings.drawerFolders,
+                foldersFirst = viewModel.settings.foldersFirst,
                 onOpenFolder = viewModel::openDrawerFolder,
                 onDeleteFolder = viewModel::deleteDrawerFolder,
                 showHidden = viewModel.showHidden,

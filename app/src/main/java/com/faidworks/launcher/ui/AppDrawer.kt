@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyGridScope
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -102,6 +103,7 @@ fun AppDrawer(
     onSwitchProfile: (Profile, Boolean) -> Unit,
     onPrivateSettings: () -> Unit,
     folders: List<DrawerFolder>,
+    foldersFirst: Boolean,
     onOpenFolder: (Int, Profile) -> Unit,
     onDeleteFolder: (Int) -> Unit,
     showHidden: Boolean,
@@ -148,7 +150,7 @@ fun AppDrawer(
             shown.filter { it !in inFolders }
         }
         AppGrid(
-            foldersHere, { onOpenFolder(it, tab) }, onDeleteFolder, others, state, repository, iconSize, columns, rows, spacing, showLabels,
+            foldersHere, foldersFirst, { onOpenFolder(it, tab) }, onDeleteFolder, others, state, repository, iconSize, columns, rows, spacing, showLabels,
             onLaunch, onLongPress, onAddToHome,
             Modifier.nestedScroll(closeOnPull),
         )
@@ -366,6 +368,7 @@ private fun WorkProfileSwitch(on: Boolean, onChange: (Boolean) -> Unit) {
 @Composable
 private fun AppGrid(
     folders: List<ShownFolder>,
+    foldersFirst: Boolean,
     onOpenFolder: (Int) -> Unit,
     onDeleteFolder: (Int) -> Unit,
     apps: List<AppEntry>,
@@ -430,12 +433,7 @@ private fun AppGrid(
             val spare = rowHeight - shownSize - cellPadding - labelHeight
             Modifier.height(rowHeight).padding(top = spare / 2)
         }
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(columnCount),
-            modifier = Modifier.fillMaxSize(),
-            state = state,
-            contentPadding = PaddingValues(GridPadding + sidePadding, GridPadding),
-        ) {
+        fun LazyGridScope.folderCells() {
             items(folders, key = { it.folder.id }, contentType = { "folder" }) {
                 DrawerFolderCell(
                     it, repository, shownSize, showLabels,
@@ -444,6 +442,14 @@ private fun AppGrid(
                     modifier = cellModifier,
                 )
             }
+        }
+        LazyVerticalGrid(
+            columns = GridCells.Fixed(columnCount),
+            modifier = Modifier.fillMaxSize(),
+            state = state,
+            contentPadding = PaddingValues(GridPadding + sidePadding, GridPadding),
+        ) {
+            if (foldersFirst) folderCells()
             items(apps, key = { it.key }) { app ->
                 IconCell(
                     label = app.label,
@@ -464,6 +470,7 @@ private fun AppGrid(
                     )
                 }
             }
+            if (!foldersFirst) folderCells()
         }
     }
 }
