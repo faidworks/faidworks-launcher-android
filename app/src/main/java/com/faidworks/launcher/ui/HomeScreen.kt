@@ -101,9 +101,14 @@ fun HomeScreen(
     val drag = viewModel.drag
     val grid = viewModel.grid
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    // While a folder is open, an app is only dragged around in there.
     val target by remember(rtl, grid) {
         derivedStateOf {
-            if (drag.dragged == null) null else drag.target(pagerState.currentPage, grid, rtl)
+            if (drag.dragged == null || viewModel.openFolder != null) {
+                null
+            } else {
+                drag.target(pagerState.currentPage, grid, rtl)
+            }
         }
     }
     val landing = (target as? DropTarget.Cell)?.let { landingAt(viewModel, it) }
@@ -137,7 +142,7 @@ fun HomeScreen(
     ) {
         // Always takes up its space, so that the grid does not jump when a drag starts.
         Box(Modifier.fillMaxWidth().height(48.dp), contentAlignment = Alignment.Center) {
-            drag.dragged?.let { RemoveTarget(drag, it, active = target == DropTarget.Remove) }
+            drag.dragged?.takeIf { viewModel.openFolder == null }?.let { RemoveTarget(drag, it, active = target == DropTarget.Remove) }
         }
 
         Box(Modifier.weight(1f).fillMaxWidth()) {

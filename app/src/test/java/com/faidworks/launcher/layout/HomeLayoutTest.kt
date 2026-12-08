@@ -203,6 +203,18 @@ class HomeLayoutTest {
     }
 
     @Test
+    fun appMovesWithinItsFolder() {
+        val items = folderOf(1, 2, 3, 4) + icon(9, home(3, 3))
+        fun orderAfter(id: Long, position: Int) =
+            items.moveInFolder(id, position).also(::assertNoOverlap).inFolder(items.folder().id).map { it.id }
+        assertEquals(listOf(2L, 3L, 1L, 4L), orderAfter(1, 2))
+        assertEquals(listOf(4L, 1L, 2L, 3L), orderAfter(4, 0))
+        assertEquals(listOf(1L, 3L, 4L, 2L), orderAfter(2, 99))
+        assertEquals(items, items.moveInFolder(2, 1))
+        assertEquals(items, items.moveInFolder(9, 0))
+    }
+
+    @Test
     fun removingFolderRemovesItsApps() {
         val items = folderOf(1, 2) + icon(9, home(3, 3))
         assertEquals(listOf(9L), items.filter { !it.isFolder }.tidyFolders().map { it.id })

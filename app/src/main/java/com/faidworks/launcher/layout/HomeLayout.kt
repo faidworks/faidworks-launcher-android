@@ -150,6 +150,16 @@ fun List<HomeItem>.putInFolder(targetId: Long, added: HomeItem): List<HomeItem> 
     return items + added.copy(place = folderPlace(folder.id, position))
 }
 
+/** Moves an app to another position in its folder. The apps in between make room. */
+fun List<HomeItem>.moveInFolder(id: Long, position: Int): List<HomeItem> {
+    val item = find { it.id == id && it.place.container == Container.FOLDER } ?: return this
+    val folderId = item.place.page.toLong()
+    val others = inFolder(folderId).filter { it.id != id }
+    val order = others.toMutableList().apply { add(position.coerceIn(0, others.size), item) }
+    val places = order.withIndex().associate { (i, app) -> app.id to folderPlace(folderId, i) }
+    return map { app -> places[app.id]?.let { app.copy(place = it) } ?: app }
+}
+
 /**
  * Cleans up after items were moved or removed: a folder with one app turns into that app, an empty
  * folder goes away, and so do the apps of a folder that was removed.

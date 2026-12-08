@@ -87,6 +87,8 @@ fun LauncherScreen(
     )
 
     fun drop(item: Dragged) {
+        // Dropped inside the folder, which already shows it in its new position.
+        if (viewModel.openFolder != null) return
         when (val target = drag.target(pagerState.currentPage, viewModel.grid, rtl)) {
             is DropTarget.Cell -> {
                 val partner = viewModel.folderPartner(item, target)
@@ -107,7 +109,8 @@ fun LauncherScreen(
             Modifier
                 .fillMaxSize()
                 .trackDrag(
-                    onStart = { viewModel.showHome() },
+                    // An open folder stays until the app is dragged out of it.
+                    onStart = { if (viewModel.openFolder == null) viewModel.showHome() },
                     onDrop = ::drop,
                     onHold = { viewModel.onHold(it, shortcutIconPx) },
                 )

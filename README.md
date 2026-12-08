@@ -11,7 +11,7 @@ Early development: usable, but many features are still missing.
 - Search bars on the home screen and in the drawer, each of which can be turned off
 - Home screen pages and a dock, arranged by drag and drop
 - Widgets that can be moved and resized
-- Folders
+- Folders, whose apps can be rearranged by dragging
 - Notification dots
 - App shortcuts, hide, app info and uninstall from the menu of each icon
 - Themed icons, icon packs, adjustable icon sizes, spacing and grids for the home screen and drawer
@@ -41,7 +41,7 @@ Early development: usable, but many features are still missing.
 2. Swipe up for the app drawer, or tap the search bar to search. Both search bars can be turned off in the settings.
 3. Long-press an app in the drawer and drag it to the home screen or dock.
 4. Drag an icon to move it, to the screen edge to change page, or to **Remove** at the top.
-5. Drop an app on the middle of another to make a folder. Drop it nearer the edge to swap the two.
+5. Drop an app on the middle of another to make a folder. Drop it nearer the edge to swap the two. In an open folder, drag an app to rearrange it, or out of the folder to take it out.
 6. Long-press an icon and let go for its shortcuts and other actions.
 7. Long-press an empty spot for widgets, wallpaper and settings. The launcher's own icon in the drawer also opens the settings. Long-press a widget and let go to resize it.
 

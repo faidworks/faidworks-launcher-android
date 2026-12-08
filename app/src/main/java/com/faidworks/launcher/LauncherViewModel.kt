@@ -36,6 +36,7 @@ import com.faidworks.launcher.layout.addWidget
 import com.faidworks.launcher.layout.fitTo
 import com.faidworks.launcher.layout.itemAt
 import com.faidworks.launcher.layout.move
+import com.faidworks.launcher.layout.moveInFolder
 import com.faidworks.launcher.layout.newItem
 import com.faidworks.launcher.layout.putInFolder
 import com.faidworks.launcher.layout.resize
@@ -430,6 +431,10 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         val items = layout ?: return
         val added = dragged.source ?: dragged.app?.let(items::newItem) ?: return
         update(items.putInFolder(partner.id, added))
+    }
+
+    fun moveInFolder(item: HomeItem, position: Int) {
+        layout?.let { update(it.moveInFolder(item.id, position)) }
     }
 
     fun renameFolder(folder: HomeItem, name: String) {
