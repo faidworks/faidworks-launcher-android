@@ -1,0 +1,308 @@
+package com.faidworks.launcher.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.displayCutoutPadding
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.coerceAtMost
+import androidx.compose.ui.unit.dp
+import com.faidworks.launcher.LauncherViewModel
+import com.faidworks.launcher.R
+import com.faidworks.launcher.apps.AppEntry
+import com.faidworks.launcher.layout.Container
+import com.faidworks.launcher.layout.HomeItem
+import com.faidworks.launcher.layout.Place
+import kotlinx.coroutines.delay
+
+private val EdgeWidth = 28.dp
+private const val EDGE_HOLD_MS = 600L
+
+/** Below this height a cell has no space for a label under its icon. */
+private val MinLabelledCell = 80.dp
+
+@Composable
+fun HomeScreen(
+    viewModel: LauncherViewModel,
+    pagerState: PagerState,
+    isDefault: Boolean,
+    onSetDefault: () -> Unit,
+    onLaunch: (AppEntry) -> Unit,
+) {
+    val drag = viewModel.drag
+    val grid = viewModel.grid
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val target by remember(rtl) {
+        derivedStateOf {
+            if (drag.dragged == null) null else drag.target(pagerState.currentPage, grid, rtl)
+        }
+    }
+    val targetPlace = (target as? DropTarget.Cell)?.place
+    TurnPageAtEdge(drag, pagerState, rtl)
+
+    Column(
+        Modifier
+            .fillMaxSize()
+            .pointerInput(viewModel) {
+                var dragged = 0f
+                detectVerticalDragGestures(
+                    onDragStart = { dragged = 0f },
+                    onDragEnd = {
+                        if (dragged < -SwipeThreshold.toPx()) viewModel.openDrawer(search = false)
+                    },
+                ) { _, amount -> dragged += amount }
+            }
+            .systemBarsPadding()
+            .displayCutoutPadding()
+            .padding(vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        // Always takes up its space, so that the grid does not jump when a drag starts.
+        Box(Modifier.fillMaxWidth().height(48.dp), contentAlignment = Alignment.Center) {
+            drag.dragged?.let { RemoveTarget(drag, it, active = target == DropTarget.Remove) }
+        }
+
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            HorizontalPager(
+                state = pagerState,
+                modifier = Modifier.fillMaxSize(),
+                userScrollEnabled = drag.dragged == null,
+            ) { page ->
+                CellGrid(
+                    viewModel, Container.HOME, page, grid.columns, grid.rows, targetPlace, onLaunch,
+                    Modifier.fillMaxSize().padding(horizontal = 12.dp),
+                )
+            }
+            // Measures the visible page; the pages themselves move while scrolling.
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 12.dp)
+                    .onGloballyPositioned { drag.gridBounds = it.boundsInRoot() },
+            )
+            if (viewModel.layout?.isEmpty() == true && drag.dragged == null) {
+                Text(
+                    text = stringResource(R.string.home_hint),
+                    modifier = Modifier.align(Alignment.Center).padding(48.dp),
+                    color = Color.White,
+                    style = wallpaperTextStyle(),
+                    textAlign = TextAlign.Center,
+                )
+            }
+        }
+
+        PageDots(pagerState)
+        CellGrid(
+            viewModel, Container.DOCK, 0, grid.dockColumns, 1, targetPlace, onLaunch,
+            Modifier
+                .fillMaxWidth()
+                .height(68.dp)
+                .padding(horizontal = 12.dp)
+                .onGloballyPositioned { drag.dockBounds = it.boundsInRoot() },
+        )
+
+        if (!isDefault) {
+            Button(onClick = onSetDefault, modifier = Modifier.padding(top = 8.dp)) {
+                Text(stringResource(R.string.set_default))
+            }
+        }
+        Surface(
+            onClick = { viewModel.openDrawer(search = true) },
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.8f),
+            contentColor = MaterialTheme.colorScheme.onSurface,
+        ) {
+            Text(
+                text = stringResource(R.string.search_apps),
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 14.dp),
+            )
+        }
+    }
+}
+
+/** A page of the home screen, or the dock. */
+@Composable
+private fun CellGrid(
+    viewModel: LauncherViewModel,
+    container: Container,
+    page: Int,
+    columns: Int,
+    rows: Int,
+    target: Place?,
+    onLaunch: (AppEntry) -> Unit,
+    modifier: Modifier,
+) {
+    val items = viewModel.layout.orEmpty().associateBy { it.place }
+    BoxWithConstraints(modifier) {
+        val cellHeight = maxHeight / rows
+        val showLabels = container == Container.HOME && cellHeight >= MinLabelledCell
+        val iconSize = IconSize.coerceAtMost(cellHeight - 8.dp).coerceAtMost(maxWidth / columns - 8.dp)
+        Column(Modifier.fillMaxSize()) {
+            repeat(rows) { row ->
+                Row(Modifier.weight(1f).fillMaxWidth()) {
+                    repeat(columns) { column ->
+                        val place = Place(container, page, column, row)
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .then(if (place == target) Modifier.dropHighlight() else Modifier),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            items[place]?.let { item ->
+                                key(item.id) {
+                                    HomeCell(viewModel, item, iconSize, showLabels, onLaunch)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeCell(
+    viewModel: LauncherViewModel,
+    item: HomeItem,
+    iconSize: Dp,
+    showLabel: Boolean,
+    onLaunch: (AppEntry) -> Unit,
+) {
+    val apps = viewModel.appsByKey ?: return
+    // Null for an app that is installed but disabled or otherwise out of reach for now.
+    val app = apps[item.appKey]
+    val isDragged = viewModel.drag.dragged?.source?.id == item.id
+    AppCell(
+        app = app,
+        label = app?.label ?: stringResource(R.string.unavailable),
+        repository = viewModel.repository,
+        onClick = { app?.let(onLaunch) },
+        onLongClick = { viewModel.drag.pickUp(Dragged(app, item)) },
+        actionLabel = stringResource(R.string.remove),
+        onAction = { viewModel.removeItem(item) },
+        modifier = Modifier.alpha(if (isDragged) 0.3f else 1f),
+        iconSize = iconSize,
+        showLabel = showLabel,
+        labelStyle = wallpaperTextStyle(),
+    )
+}
+
+@Composable
+private fun RemoveTarget(drag: DragState, item: Dragged, active: Boolean) {
+    DisposableEffect(drag) { onDispose { drag.removeBounds = Rect.Zero } }
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        modifier = Modifier.onGloballyPositioned { drag.removeBounds = it.boundsInRoot() },
+        shape = CircleShape,
+        color = if (active) colors.errorContainer else colors.surface.copy(alpha = 0.8f),
+        contentColor = if (active) colors.onErrorContainer else colors.onSurface,
+    ) {
+        Text(
+            // An app from the drawer is not on the home screen yet, so there is nothing to remove.
+            text = stringResource(if (item.source == null) R.string.cancel else R.string.remove),
+            modifier = Modifier.padding(horizontal = 40.dp, vertical = 12.dp),
+        )
+    }
+}
+
+@Composable
+private fun PageDots(pagerState: PagerState) {
+    Row(
+        modifier = Modifier.height(20.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (pagerState.pageCount > 1) {
+            repeat(pagerState.pageCount) { page ->
+                val alpha = if (page == pagerState.currentPage) 1f else 0.4f
+                Box(Modifier.size(6.dp).background(Color.White.copy(alpha = alpha), CircleShape))
+            }
+        }
+    }
+}
+
+/** Turns the page, repeatedly, while a dragged item is held at the left or right screen edge. */
+@Composable
+private fun TurnPageAtEdge(drag: DragState, pagerState: PagerState, rtl: Boolean) {
+    val screenWidth = LocalWindowInfo.current.containerSize.width
+    val edgeWidth = with(LocalDensity.current) { EdgeWidth.toPx() }
+    val step by remember(screenWidth, edgeWidth, rtl) {
+        derivedStateOf {
+            val toRight = when {
+                drag.dragged == null -> 0
+                drag.pointer.x < edgeWidth -> -1
+                drag.pointer.x > screenWidth - edgeWidth -> 1
+                else -> 0
+            }
+            if (rtl) -toRight else toRight
+        }
+    }
+    LaunchedEffect(step) {
+        while (step != 0) {
+            delay(EDGE_HOLD_MS)
+            val page = pagerState.currentPage + step
+            if (page in 0 until pagerState.pageCount) pagerState.animateScrollToPage(page)
+        }
+    }
+}
+
+@Composable
+private fun Modifier.dropHighlight(): Modifier {
+    val shape = RoundedCornerShape(16.dp)
+    return padding(2.dp)
+        .background(Color.White.copy(alpha = 0.15f), shape)
+        .border(1.5.dp, Color.White.copy(alpha = 0.7f), shape)
+}
+
+/** White with a shadow, to stay readable on a light wallpaper. */
+@Composable
+private fun wallpaperTextStyle() = MaterialTheme.typography.labelMedium.copy(
+    color = Color.White,
+    shadow = Shadow(Color.Black.copy(alpha = 0.7f), Offset(0f, 1f), blurRadius = 4f),
+)

@@ -1,0 +1,146 @@
+package com.faidworks.launcher.ui
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Velocity
+import androidx.compose.ui.unit.dp
+import com.faidworks.launcher.R
+import com.faidworks.launcher.apps.AppEntry
+import com.faidworks.launcher.apps.AppRepository
+
+@Composable
+fun AppDrawer(
+    apps: List<AppEntry>?,
+    query: String,
+    onQueryChange: (String) -> Unit,
+    focusSearch: Boolean,
+    repository: AppRepository,
+    onLaunch: (AppEntry) -> Unit,
+    onLongPress: (AppEntry) -> Unit,
+    onAddToHome: (AppEntry) -> Unit,
+    onClose: () -> Unit,
+) {
+    val focusRequester = remember { FocusRequester() }
+    val gridState = rememberLazyGridState()
+    val closeOnPull = rememberPullToClose(onClose)
+
+    LaunchedEffect(focusSearch) { if (focusSearch) focusRequester.requestFocus() }
+    // Item keys would otherwise keep the old position when better matches appear above it.
+    LaunchedEffect(query) { gridState.scrollToItem(0) }
+
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+        contentColor = MaterialTheme.colorScheme.onSurface,
+    ) {
+        Column(Modifier.safeDrawingPadding()) {
+            OutlinedTextField(
+                value = query,
+                onValueChange = onQueryChange,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+                    .focusRequester(focusRequester),
+                placeholder = { Text(stringResource(R.string.search_apps)) },
+                trailingIcon = if (query.isEmpty()) null else {
+                    {
+                        TextButton(onClick = { onQueryChange("") }) {
+                            Text(stringResource(R.string.clear_search))
+                        }
+                    }
+                },
+                singleLine = true,
+                shape = CircleShape,
+                keyboardOptions = KeyboardOptions(
+                    autoCorrectEnabled = false,
+                    imeAction = ImeAction.Go,
+                ),
+                keyboardActions = KeyboardActions(
+                    onGo = { if (query.isNotBlank()) apps?.firstOrNull()?.let(onLaunch) },
+                ),
+            )
+            if (apps != null && apps.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.no_results),
+                    modifier = Modifier.fillMaxWidth().padding(32.dp),
+                    textAlign = TextAlign.Center,
+                )
+            }
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(80.dp),
+                modifier = Modifier.fillMaxSize().nestedScroll(closeOnPull),
+                state = gridState,
+                contentPadding = PaddingValues(8.dp),
+            ) {
+                items(apps.orEmpty(), key = { it.key }) { app ->
+                    AppCell(
+                        app = app,
+                        label = app.label,
+                        repository = repository,
+                        onClick = { onLaunch(app) },
+                        onLongClick = { onLongPress(app) },
+                        actionLabel = stringResource(R.string.add_to_home),
+                        onAction = { onAddToHome(app) },
+                        modifier = Modifier.padding(vertical = 8.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Closes the drawer when the user keeps pulling down with the list already at the top. */
+@Composable
+private fun rememberPullToClose(onClose: () -> Unit): NestedScrollConnection {
+    val threshold = with(LocalDensity.current) { SwipeThreshold.toPx() }
+    return remember(threshold, onClose) {
+        object : NestedScrollConnection {
+            private var pulled = 0f
+
+            override fun onPostScroll(
+                consumed: Offset, available: Offset, source: NestedScrollSource,
+            ): Offset {
+                if (source == NestedScrollSource.UserInput) {
+                    pulled = if (consumed.y != 0f) 0f else pulled + available.y
+                }
+                return Offset.Zero
+            }
+
+            override suspend fun onPreFling(available: Velocity): Velocity {
+                if (pulled > threshold) onClose()
+                pulled = 0f
+                return Velocity.Zero
+            }
+        }
+    }
+}
