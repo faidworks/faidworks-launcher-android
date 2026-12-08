@@ -29,7 +29,7 @@ android {
     signingConfigs {
         keystoreProperties?.let {
             create("release") {
-                storeFile = file(it.getProperty("storeFile"))
+                storeFile = rootProject.file(it.getProperty("storeFile"))
                 storePassword = it.getProperty("storePassword")
                 keyAlias = it.getProperty("keyAlias")
                 keyPassword = it.getProperty("keyPassword")
