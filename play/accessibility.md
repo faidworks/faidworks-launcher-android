@@ -37,7 +37,7 @@ If the user chooses the lock action for a gesture, or makes that gesture, while 
 
 ## Video
 
-The form asks for a link to a video. It must show:
+The form asks for a link to a video. [`accessibility.mp4`](accessibility.mp4) shows the release build on Android 17, with captions. Record it again if the disclosure or the way to it changes. It must show:
 
 1. Opening the app
 2. The way to the disclosure, with its full text visible
