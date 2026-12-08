@@ -3,7 +3,8 @@
 Put the original artwork for the launcher's own icon here. The build does not read this folder: the
 files still have to be converted into the resources listed below.
 
-`Faidworks.png` is the original logo. `foreground.svg` is its letter, redrawn as a vector. The name is
+`Faidworks.png` is the original logo. `foreground.svg` is its letter, redrawn as a vector, and
+`monochrome.svg` is the same in white. The name is
 left out of the icon, where it would be too small to read.
 
 | File | What it is | Size |
@@ -24,6 +25,7 @@ square. Do not round the corners or add a shadow.
 Under `app/src/main/res/`:
 
 - `mipmap-anydpi/ic_launcher.xml` combines the layers
-- `drawable/ic_launcher_foreground.xml` is the logo, the same shape as `foreground.svg`. It is also used
-  as the monochrome layer, for which Android ignores its color
+- `drawable/ic_launcher_foreground.xml` is the logo, the same shape as `foreground.svg`
+- `drawable/ic_launcher_monochrome.xml` is the one for themed icons, the same shape as `monochrome.svg`.
+  Android replaces its white with a color from the wallpaper
 - the color `ic_launcher_background` in `values/` is the background
