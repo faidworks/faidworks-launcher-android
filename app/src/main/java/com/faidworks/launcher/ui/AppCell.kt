@@ -112,9 +112,12 @@ fun AppIcon(
     }
     val sizePx = with(LocalDensity.current) { loadSize.roundToPx() }
     val pack = repository.iconPack
-    var icon by remember(app, sizePx, pack) { mutableStateOf(repository.cachedIcon(app, sizePx)) }
+    val themed = repository.themedIcons
+    var icon by remember(app, sizePx, pack, themed) {
+        mutableStateOf(repository.cachedIcon(app, sizePx))
+    }
     if (icon == null) {
-        LaunchedEffect(app, sizePx, pack) { icon = repository.loadIcon(app, sizePx) }
+        LaunchedEffect(app, sizePx, pack, themed) { icon = repository.loadIcon(app, sizePx) }
     }
     // Drawn directly, as this is the part that repeats most while scrolling. It needs no
     // description, because the cell already names the app for screen readers.

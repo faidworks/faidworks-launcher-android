@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import com.faidworks.launcher.LauncherViewModel
 import com.faidworks.launcher.R
 import com.faidworks.launcher.SettingsPage
+import com.faidworks.launcher.apps.AppRepository
 import com.faidworks.launcher.apps.IconPack
 import com.faidworks.launcher.apps.IconPackChoice
 import com.faidworks.launcher.gestures.Gesture
@@ -79,7 +80,7 @@ fun SettingsScreen(viewModel: LauncherViewModel, onBackUp: () -> Unit, onRestore
                     SettingsPage.HOME -> HomePage(viewModel)
                     SettingsPage.DOCK -> DockPage(viewModel)
                     SettingsPage.DRAWER -> DrawerPage(viewModel)
-                    SettingsPage.ICON_PACK -> SettingsCard { IconPackSetting(viewModel) }
+                    SettingsPage.ICONS -> IconsPage(viewModel)
                     SettingsPage.GESTURES -> GesturesPage(viewModel)
                     SettingsPage.BACKUP -> BackupPage(onBackUp, onRestore)
                     SettingsPage.HIDDEN_APPS -> Unit
@@ -101,7 +102,7 @@ private fun MainPage(viewModel: LauncherViewModel) {
         Link(SettingsPage.DRAWER, R.string.drawer_summary)
     }
     SettingsCard {
-        Link(SettingsPage.ICON_PACK, R.string.icon_pack_summary)
+        Link(SettingsPage.ICONS, R.string.icons_summary)
         Link(SettingsPage.GESTURES, R.string.gestures_summary)
     }
     SettingsCard {
@@ -200,6 +201,23 @@ private fun DrawerPage(viewModel: LauncherViewModel) {
             viewModel.settingsPage = SettingsPage.HIDDEN_APPS
         }
     }
+}
+
+@Composable
+private fun IconsPage(viewModel: LauncherViewModel) {
+    val settings = viewModel.settings
+    if (AppRepository.SUPPORTS_THEMED_ICONS) {
+        SettingsCard {
+            SwitchSetting(
+                stringResource(R.string.themed_icons),
+                settings.themedIcons,
+                note = stringResource(R.string.themed_icons_note),
+            ) {
+                viewModel.changeSettings(settings.copy(themedIcons = it))
+            }
+        }
+    }
+    SettingsCard(stringResource(R.string.icon_pack)) { IconPackSetting(viewModel) }
 }
 
 @Composable

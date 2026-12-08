@@ -13,7 +13,7 @@ Early development: usable, but many features are still missing.
 - Widgets that can be moved and resized
 - Folders
 - App shortcuts, hide, app info and uninstall from the menu of each icon
-- Icon packs, adjustable icon sizes, spacing and grids for the home screen and drawer
+- Themed icons, icon packs, adjustable icon sizes, spacing and grids for the home screen and drawer
 - Gestures: swipe up, swipe down and double tap, for example to hide the dock or lock the screen
 - Hidden apps, which a long press on a drawer tab shows until the drawer closes
 - Backup and restore to a file

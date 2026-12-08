@@ -9,6 +9,9 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.LauncherApps
 import android.content.pm.PackageManager
 import android.content.pm.ShortcutInfo
+import android.graphics.drawable.AdaptiveIconDrawable
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.os.Build
 import android.os.Handler
@@ -18,6 +21,7 @@ import android.os.UserHandle
 import android.os.UserManager
 import android.util.Log
 import android.util.LruCache
+import androidx.annotation.ChecksSdkIntAtLeast
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -46,6 +50,9 @@ class AppRepository(private val context: Context) {
 
     /** Replaces the icons of the apps it covers. Null for the apps' own icons. */
     var iconPack by mutableStateOf<IconPack?>(null)
+
+    /** Whether to show apps that support it in the colors of the wallpaper. */
+    var themedIcons by mutableStateOf(false)
 
     private val iconVersions = ConcurrentHashMap<String, Int>()
     private val icons = object : LruCache<String, ImageBitmap>(ICON_CACHE_KB) {
@@ -177,20 +184,24 @@ class AppRepository(private val context: Context) {
     }
 
     fun cachedIcon(app: AppEntry, sizePx: Int): ImageBitmap? =
-        icons.get(iconKey(app, sizePx, iconPack))
+        icons.get(iconKey(app, sizePx, iconPack, themeColors()))
 
     /** Loads the icon, with a work badge where needed. Null if the app has just gone away. */
     suspend fun loadIcon(app: AppEntry, sizePx: Int): ImageBitmap? {
         val pack = iconPack
-        val key = iconKey(app, sizePx, pack)
+        val colors = themeColors()
+        val key = iconKey(app, sizePx, pack, colors)
         return icons.get(key) ?: withContext(Dispatchers.IO) {
             try {
                 val user = userManager.getUserForSerialNumber(app.userSerial)
                     ?: return@withContext null
                 val drawable = pack?.icon(app.packageName, app.className)
                     ?.let { context.packageManager.getUserBadgedIcon(it, user) }
-                    ?: launcherApps.resolveActivity(Intent().setComponent(app.component), user)
-                        ?.getBadgedIcon(0)
+                    ?: launcherApps.resolveActivity(Intent().setComponent(app.component), user)?.let { info ->
+                        colors?.let { themed(info.getIcon(0), it) }
+                            ?.let { context.packageManager.getUserBadgedIcon(it, user) }
+                            ?: info.getBadgedIcon(0)
+                    }
                 drawable?.toBitmap(sizePx, sizePx)?.asImageBitmap()?.also {
                     // Uploads it to the GPU now instead of in the frame that first shows it.
                     it.prepareToDraw()
@@ -201,6 +212,25 @@ class AppRepository(private val context: Context) {
                 null
             }
         }
+    }
+
+    private fun themeColors(): IconColors? =
+        if (themedIcons && SUPPORTS_THEMED_ICONS) {
+            // Those that Android uses in its dark theme, as this launcher is always dark.
+            IconColors(
+                background = context.getColor(android.R.color.system_accent2_800),
+                foreground = context.getColor(android.R.color.system_accent1_200),
+            )
+        } else {
+            null
+        }
+
+    /** Null if the app has no single-color version of its icon. */
+    private fun themed(icon: Drawable?, colors: IconColors): Drawable? {
+        if (!SUPPORTS_THEMED_ICONS) return null
+        val shape = (icon as? AdaptiveIconDrawable)?.monochrome ?: return null
+        val tinted = shape.mutate().apply { setTint(colors.foreground) }
+        return AdaptiveIconDrawable(ColorDrawable(colors.background), tinted)
     }
 
     /** Returns false if the app could not be started. */
@@ -306,12 +336,17 @@ class AppRepository(private val context: Context) {
 
     private val AppEntry.component get() = ComponentName(packageName, className)
 
-    private fun iconKey(app: AppEntry, sizePx: Int, pack: IconPack?) =
-        "${app.key}@${app.iconVersion}@$sizePx@${pack?.id}"
+    private fun iconKey(app: AppEntry, sizePx: Int, pack: IconPack?, colors: IconColors?) =
+        "${app.key}@${app.iconVersion}@$sizePx@${pack?.id}@$colors"
 
-    private companion object {
-        const val TAG = "AppRepository"
-        const val MAX_SHORTCUTS = 5
-        const val ICON_CACHE_KB = 64 * 1024
+    private data class IconColors(val background: Int, val foreground: Int)
+
+    companion object {
+        @get:ChecksSdkIntAtLeast(api = Build.VERSION_CODES.TIRAMISU)
+        val SUPPORTS_THEMED_ICONS = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+
+        private const val TAG = "AppRepository"
+        private const val MAX_SHORTCUTS = 5
+        private const val ICON_CACHE_KB = 64 * 1024
     }
 }

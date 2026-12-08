@@ -168,7 +168,9 @@ private fun StepButton(symbol: String, description: String, enabled: Boolean, on
 }
 
 @Composable
-internal fun SwitchSetting(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+internal fun SwitchSetting(
+    label: String, checked: Boolean, note: String? = null, onChange: (Boolean) -> Unit,
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -176,7 +178,16 @@ internal fun SwitchSetting(label: String, checked: Boolean, onChange: (Boolean) 
             .padding(horizontal = 20.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(label, Modifier.weight(1f))
+        Column(Modifier.weight(1f).padding(end = 16.dp)) {
+            Text(label)
+            if (note != null) {
+                Text(
+                    text = note,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+        }
         Switch(checked = checked, onCheckedChange = null)
     }
 }

@@ -58,7 +58,7 @@ enum class SettingsPage(@param:StringRes val title: Int, val parent: SettingsPag
     DOCK(R.string.settings_dock, MAIN),
     DRAWER(R.string.action_drawer, MAIN),
     HIDDEN_APPS(R.string.hidden_apps, DRAWER),
-    ICON_PACK(R.string.icon_pack, MAIN),
+    ICONS(R.string.card_icons, MAIN),
     GESTURES(R.string.settings_gestures, MAIN),
     BACKUP(R.string.settings_backup, MAIN),
 }
@@ -154,6 +154,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     init {
         viewModelScope.launch {
             settings = settingsRepository.load()
+            repository.themedIcons = settings.themedIcons
             reloadIconPack()
             // Normally changes nothing, unless the app died between saving settings and layout.
             val loaded = layoutRepository.load().map(::replaceSettingsIcon).fitTo(grid).tidyFolders()
@@ -268,6 +269,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     fun changeSettings(changed: LauncherSettings) {
         val newPack = changed.iconPack != settings.iconPack
         settings = changed
+        repository.themedIcons = changed.themedIcons
         settingsRepository.save(changed)
         if (newPack) viewModelScope.launch { reloadIconPack() }
     }

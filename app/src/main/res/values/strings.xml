@@ -90,7 +90,9 @@
     <string name="home_summary">Grid, icon size, app names, search bar</string>
     <string name="dock_summary">Number of icons, size, spacing</string>
     <string name="drawer_summary">Grid, icons, search bar, hidden apps</string>
-    <string name="icon_pack_summary">Change how app icons look</string>
+    <string name="icons_summary">Themed icons, icon pack</string>
     <string name="gestures_summary">Swipe up, swipe down, double tap</string>
     <string name="backup_summary">Save or restore your home screen and settings</string>
+    <string name="themed_icons">Themed icons</string>
+    <string name="themed_icons_note">Uses the colors of your wallpaper. Only for apps that support it, and not for icons from an icon pack.</string>
 </resources>

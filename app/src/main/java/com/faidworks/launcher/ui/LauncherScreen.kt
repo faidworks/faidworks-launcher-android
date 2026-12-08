@@ -66,8 +66,9 @@ fun LauncherScreen(
     }
 
     val iconPx = with(LocalDensity.current) { viewModel.settings.drawerIconSize.roundToPx() }
-    LaunchedEffect(viewModel.apps, iconPx, viewModel.repository.iconPack) {
-        viewModel.repository.preloadIcons(viewModel.apps.orEmpty(), iconPx)
+    val repository = viewModel.repository
+    LaunchedEffect(viewModel.apps, iconPx, repository.iconPack, repository.themedIcons) {
+        repository.preloadIcons(viewModel.apps.orEmpty(), iconPx)
     }
 
     LaunchedEffect(viewModel.requestedPage) {

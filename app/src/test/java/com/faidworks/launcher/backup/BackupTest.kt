@@ -20,6 +20,7 @@ class BackupTest {
         showLabels = false,
         showDock = false,
         iconPack = "com.pack",
+        themedIcons = true,
         gestures = mapOf(
             Gesture.SWIPE_UP to GestureAction.SEARCH,
             Gesture.SWIPE_DOWN to GestureAction.NONE,

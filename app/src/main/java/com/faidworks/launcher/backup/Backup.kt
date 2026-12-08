@@ -34,6 +34,7 @@ fun Backup.toJson(): String {
         .put("showLabels", settings.showLabels)
         .put("showDock", settings.showDock)
         .putOpt("iconPack", settings.iconPack)
+        .put("themedIcons", settings.themedIcons)
         .put("gestures", gestures)
         .put("workTab", settings.workTab)
         .put("homeSearch", settings.homeSearch)
@@ -100,6 +101,7 @@ private fun parseSettings(json: JSONObject): LauncherSettings {
         showLabels = json.optBoolean("showLabels", default.showLabels),
         showDock = json.optBoolean("showDock", default.showDock),
         iconPack = json.optString("iconPack").ifEmpty { null },
+        themedIcons = json.optBoolean("themedIcons", default.themedIcons),
         gestures = default.gestures.mapValues { (gesture, fallback) ->
             GestureAction.named(gestures.optString(gesture.name)) ?: fallback
         },

@@ -36,6 +36,8 @@ data class LauncherSettings(
     val showLabels: Boolean = true,
     /** Package name of the icon pack. Null for the apps' own icons. */
     val iconPack: String? = null,
+    /** Whether to show apps that support it in the colors of the wallpaper. */
+    val themedIcons: Boolean = false,
     val gestures: Map<Gesture, GestureAction> = DefaultGestures,
     /** Keys of apps to leave out of the drawer. */
     val hiddenApps: Set<String> = emptySet(),
@@ -131,6 +133,7 @@ class SettingsRepository(private val context: Context) {
             it[SHOW_LABELS] = settings.showLabels
             it[SHOW_DOCK] = settings.showDock
             it.putOrRemove(ICON_PACK, settings.iconPack)
+            it[THEMED_ICONS] = settings.themedIcons
             settings.gestures.forEach { (gesture, action) -> it[gesture.key] = action.name }
             it[HIDDEN_APPS] = settings.hiddenApps
             it[WORK_TAB] = settings.workTab
@@ -164,6 +167,7 @@ class SettingsRepository(private val context: Context) {
             showLabels = this[SHOW_LABELS] ?: default.showLabels,
             showDock = this[SHOW_DOCK] ?: default.showDock,
             iconPack = this[ICON_PACK],
+            themedIcons = this[THEMED_ICONS] ?: default.themedIcons,
             gestures = default.gestures.mapValues { (gesture, fallback) ->
                 GestureAction.named(this[gesture.key]) ?: fallback
             },
@@ -191,6 +195,7 @@ class SettingsRepository(private val context: Context) {
         val SHOW_LABELS = booleanPreferencesKey("show_labels")
         val SHOW_DOCK = booleanPreferencesKey("show_dock")
         val ICON_PACK = stringPreferencesKey("icon_pack")
+        val THEMED_ICONS = booleanPreferencesKey("themed_icons")
         val HIDDEN_APPS = stringSetPreferencesKey("hidden_apps")
         val WORK_TAB = booleanPreferencesKey("work_tab")
         val HOME_SEARCH = booleanPreferencesKey("home_search")
