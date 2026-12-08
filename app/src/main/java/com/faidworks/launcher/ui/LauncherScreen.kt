@@ -149,6 +149,7 @@ fun LauncherScreen(
                 iconSize = viewModel.settings.iconSize,
                 columns = viewModel.settings.drawerColumns,
                 rows = viewModel.settings.drawerRows,
+                spacing = viewModel.settings.drawerSpacing,
                 showLabels = viewModel.settings.drawerLabels,
                 onLaunch = onLaunch,
                 onLongPress = { drag.pickUp(Dragged(it, source = null)) },

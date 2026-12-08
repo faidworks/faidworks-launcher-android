@@ -39,6 +39,8 @@ fun Backup.toJson(): String {
         .put("drawerLabels", settings.drawerLabels)
         .putOpt("drawerColumns", settings.drawerColumns)
         .putOpt("drawerRows", settings.drawerRows)
+        .putOpt("dockSpacing", settings.dockSpacing)
+        .putOpt("drawerSpacing", settings.drawerSpacing)
         .put("hiddenApps", JSONArray(settings.hiddenApps.sorted()))
     val itemsJson = JSONArray()
     items.forEach {
@@ -102,10 +104,14 @@ private fun parseSettings(json: JSONObject): LauncherSettings {
         homeSearch = json.optBoolean("homeSearch", default.homeSearch),
         drawerSearch = json.optBoolean("drawerSearch", default.drawerSearch),
         drawerLabels = json.optBoolean("drawerLabels", default.drawerLabels),
-        drawerColumns = if (json.has("drawerColumns")) json.getInt("drawerColumns") else null,
-        drawerRows = if (json.has("drawerRows")) json.getInt("drawerRows") else null,
+        drawerColumns = json.intOrNull("drawerColumns"),
+        drawerRows = json.intOrNull("drawerRows"),
+        dockSpacing = json.intOrNull("dockSpacing"),
+        drawerSpacing = json.intOrNull("drawerSpacing"),
     ).coerced()
 }
+
+private fun JSONObject.intOrNull(key: String): Int? = if (has(key)) getInt(key) else null
 
 private fun parseItem(json: JSONObject): HomeItem {
     val item = HomeItem(

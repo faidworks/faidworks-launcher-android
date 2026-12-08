@@ -84,4 +84,6 @@
     <string name="automatic">Auto</string>
     <string name="dock_icon_size">Dock icon size</string>
     <string name="drawer_labels">Show app names</string>
+    <string name="dock_spacing">Dock icon spacing</string>
+    <string name="icon_spacing">Icon spacing</string>
 </resources>

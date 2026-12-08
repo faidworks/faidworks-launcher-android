@@ -28,6 +28,8 @@ data class LauncherSettings(
     val grid: GridSpec = GridSpec(),
     val iconPercent: Int = 100,
     val dockIconPercent: Int = 100,
+    /** The gap between dock icons, in percent of their size. Null to fill the width. */
+    val dockSpacing: Int? = null,
     val showLabels: Boolean = true,
     /** Package name of the icon pack. Null for the apps' own icons. */
     val iconPack: String? = null,
@@ -43,6 +45,8 @@ data class LauncherSettings(
     val drawerColumns: Int? = null,
     /** How many rows of the drawer fit on the screen. Null to space them by icon size. */
     val drawerRows: Int? = null,
+    /** The gap between drawer icons, in percent of their size. Null for the normal one. */
+    val drawerSpacing: Int? = null,
     /** Whether to explain an empty home screen. Off after its first use; not backed up. */
     val showHint: Boolean = true,
 ) {
@@ -55,8 +59,10 @@ data class LauncherSettings(
         ),
         iconPercent = iconPercent.coerceIn(IconPercent),
         dockIconPercent = dockIconPercent.coerceIn(DockIconPercent),
+        dockSpacing = dockSpacing?.coerceIn(DockSpacing),
         drawerColumns = drawerColumns?.coerceIn(DrawerColumns),
         drawerRows = drawerRows?.coerceIn(DrawerRows),
+        drawerSpacing = drawerSpacing?.coerceIn(DrawerSpacing),
     )
 
     companion object {
@@ -67,6 +73,10 @@ data class LauncherSettings(
         val DrawerRows = 3..10
         val IconPercent = 70..130
         val DockIconPercent = 50..200
+
+        /** At the lowest value the icons overlap. */
+        val DockSpacing = -20..100
+        val DrawerSpacing = 0..100
     }
 }
 
@@ -123,6 +133,8 @@ class SettingsRepository(private val context: Context) {
             it[SHOW_HINT] = settings.showHint
             it.putOrRemove(DRAWER_COLUMNS, settings.drawerColumns)
             it.putOrRemove(DRAWER_ROWS, settings.drawerRows)
+            it.putOrRemove(DOCK_SPACING, settings.dockSpacing)
+            it.putOrRemove(DRAWER_SPACING, settings.drawerSpacing)
         }
     }
 
@@ -154,6 +166,8 @@ class SettingsRepository(private val context: Context) {
             showHint = this[SHOW_HINT] ?: default.showHint,
             drawerColumns = this[DRAWER_COLUMNS],
             drawerRows = this[DRAWER_ROWS],
+            dockSpacing = this[DOCK_SPACING],
+            drawerSpacing = this[DRAWER_SPACING],
         ).coerced()
     }
 
@@ -173,6 +187,8 @@ class SettingsRepository(private val context: Context) {
         val DRAWER_LABELS = booleanPreferencesKey("drawer_labels")
         val DRAWER_COLUMNS = intPreferencesKey("drawer_columns")
         val DRAWER_ROWS = intPreferencesKey("drawer_rows")
+        val DOCK_SPACING = intPreferencesKey("dock_spacing")
+        val DRAWER_SPACING = intPreferencesKey("drawer_spacing")
         val SHOW_HINT = booleanPreferencesKey("show_hint")
         val Gesture.key get() = stringPreferencesKey("gesture_$name")
     }

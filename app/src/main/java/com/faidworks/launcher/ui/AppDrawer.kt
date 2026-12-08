@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -90,6 +91,7 @@ fun AppDrawer(
     iconSize: Dp,
     columns: Int?,
     rows: Int?,
+    spacing: Int?,
     showLabels: Boolean,
     onLaunch: (AppEntry) -> Unit,
     onLongPress: (AppEntry) -> Unit,
@@ -108,7 +110,8 @@ fun AppDrawer(
 
     val grid = @Composable { shown: List<AppEntry>, state: LazyGridState ->
         AppGrid(
-            shown, state, repository, iconSize, columns, rows, showLabels, onLaunch, onLongPress, onAddToHome,
+            shown, state, repository, iconSize, columns, rows, spacing, showLabels,
+            onLaunch, onLongPress, onAddToHome,
             Modifier.nestedScroll(closeOnPull),
         )
     }
@@ -264,6 +267,7 @@ private fun AppGrid(
     iconSize: Dp,
     columns: Int?,
     rows: Int?,
+    spacing: Int?,
     showLabels: Boolean,
     onLaunch: (AppEntry) -> Unit,
     onLongPress: (AppEntry) -> Unit,
@@ -291,22 +295,32 @@ private fun AppGrid(
                 .coerceAtLeast(SmallestIcon + cellPadding + labelHeight)
         }
         // Icons shrink if the chosen grid has no room for their normal size.
+        val width = maxWidth - GridPadding * 2
         val shownSize = minOf(
             iconSize,
-            columns?.let { (maxWidth - GridPadding * 2) / it - cellPadding } ?: iconSize,
+            columns?.let { width / it - if (spacing == null) cellPadding else 0.dp } ?: iconSize,
             rowHeight?.let { it - cellPadding - labelHeight } ?: iconSize,
         )
+        val gap = spacing?.let { shownSize * (it / 100f) }
+        // With a fixed number of columns, a smaller gap leaves space on both sides.
+        val sidePadding = if (columns == null || gap == null) {
+            0.dp
+        } else {
+            ((width - (shownSize + gap) * columns) / 2).coerceAtLeast(0.dp)
+        }
         val cellModifier = if (rowHeight == null) {
-            Modifier.padding(vertical = 8.dp)
+            val outside = gap?.let { (it - cellPadding).coerceAtLeast(0.dp) } ?: 16.dp
+            Modifier.padding(vertical = outside / 2)
         } else {
             val spare = rowHeight - shownSize - cellPadding - labelHeight
             Modifier.height(rowHeight).padding(top = spare / 2)
         }
         LazyVerticalGrid(
-            columns = columns?.let { GridCells.Fixed(it) } ?: GridCells.Adaptive(iconSize + 28.dp),
+            columns = columns?.let { GridCells.Fixed(it) }
+                ?: GridCells.Adaptive(shownSize + (gap ?: 28.dp)),
             modifier = Modifier.fillMaxSize(),
             state = state,
-            contentPadding = PaddingValues(GridPadding),
+            contentPadding = PaddingValues(GridPadding + sidePadding, GridPadding),
         ) {
             items(apps, key = { it.key }) { app ->
                 IconCell(
@@ -318,7 +332,12 @@ private fun AppGrid(
                     modifier = cellModifier,
                     showLabel = showLabels,
                 ) {
-                    AppIcon(app, repository, shownSize, loadSize = iconSize)
+                    // Unbounded, so that the padding of the cell does not squeeze it at a small gap.
+                    AppIcon(
+                        app, repository, shownSize,
+                        Modifier.wrapContentSize(unbounded = true),
+                        loadSize = iconSize,
+                    )
                 }
             }
         }

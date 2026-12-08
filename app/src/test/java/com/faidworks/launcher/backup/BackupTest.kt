@@ -30,6 +30,8 @@ class BackupTest {
         drawerLabels = false,
         drawerColumns = 6,
         drawerRows = 7,
+        dockSpacing = -10,
+        drawerSpacing = 40,
     )
     private val items = listOf(
         HomeItem(1, "app", "Main", 0, Place(Container.DOCK, 0, 2, 0)),
@@ -51,6 +53,7 @@ class BackupTest {
     fun bringsSettingsIntoRange() {
         val outside = settings.copy(
             grid = GridSpec(99, 0, 99), iconPercent = 900, drawerColumns = 0, drawerRows = 99,
+            dockSpacing = -500, drawerSpacing = 500,
         )
         val json = Backup(outside, items).toJson()
         val result = parseBackup(json).settings
@@ -58,6 +61,8 @@ class BackupTest {
         assertEquals(130, result.iconPercent)
         assertEquals(3, result.drawerColumns)
         assertEquals(10, result.drawerRows)
+        assertEquals(-20, result.dockSpacing)
+        assertEquals(100, result.drawerSpacing)
     }
 
     @Test

@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
@@ -193,13 +194,20 @@ fun HomeScreen(
         }
 
         PageDots(pagerState)
-        BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-            val iconSize = viewModel.settings.dockIconSize
-                .coerceAtMost(maxWidth / grid.dockColumns * DockOverlap)
+        BoxWithConstraints(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            // If the width does not allow both, the size of the icons matters more than the gaps.
+            val widestCell = maxWidth / grid.dockColumns
+            val iconSize = viewModel.settings.dockIconSize.coerceAtMost(widestCell * DockOverlap)
+            val cellWidth = viewModel.settings.dockSpacing
+                ?.let { (iconSize * (1 + it / 100f)).coerceAtMost(widestCell) }
+                ?: widestCell
             CellGrid(
                 viewModel, widgetViews, Container.DOCK, 0, grid.dockColumns, 1, landing, onLaunch,
                 Modifier
-                    .fillMaxWidth()
+                    .width(cellWidth * grid.dockColumns)
                     .height(iconSize + 16.dp)
                     .onGloballyPositioned { drag.dockBounds = it.boundsInRoot() },
             )

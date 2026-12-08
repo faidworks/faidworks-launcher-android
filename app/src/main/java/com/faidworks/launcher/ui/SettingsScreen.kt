@@ -122,6 +122,11 @@ fun SettingsScreen(viewModel: LauncherViewModel, onBackUp: () -> Unit, onRestore
             ) {
                 viewModel.changeSettings(settings.copy(dockIconPercent = it))
             }
+            SpacingSetting(
+                stringResource(R.string.dock_spacing), settings.dockSpacing, LauncherSettings.DockSpacing,
+            ) {
+                viewModel.changeSettings(settings.copy(dockSpacing = it))
+            }
 
             SectionTitle(stringResource(R.string.icon_pack))
             IconPackSetting(viewModel)
@@ -146,6 +151,11 @@ fun SettingsScreen(viewModel: LauncherViewModel, onBackUp: () -> Unit, onRestore
                 stringResource(R.string.rows_on_screen), settings.drawerRows, LauncherSettings.DrawerRows,
             ) {
                 viewModel.changeSettings(settings.copy(drawerRows = it))
+            }
+            SpacingSetting(
+                stringResource(R.string.icon_spacing), settings.drawerSpacing, LauncherSettings.DrawerSpacing,
+            ) {
+                viewModel.changeSettings(settings.copy(drawerSpacing = it))
             }
             SwitchSetting(stringResource(R.string.drawer_labels), settings.drawerLabels) {
                 viewModel.changeSettings(settings.copy(drawerLabels = it))
@@ -286,17 +296,32 @@ private fun SectionTitle(text: String) {
 
 /** A number that can also be null for automatic, which comes one step below the smallest. */
 @Composable
-private fun AutoNumberSetting(label: String, value: Int?, range: IntRange, onChange: (Int?) -> Unit) {
-    val auto = range.first - 1
+private fun AutoNumberSetting(
+    label: String,
+    value: Int?,
+    range: IntRange,
+    step: Int = 1,
+    text: String? = value?.toString(),
+    onChange: (Int?) -> Unit,
+) {
+    val auto = range.first - step
     NumberSetting(
         label = label,
         value = value ?: auto,
         range = auto..range.last,
-        text = value?.toString() ?: stringResource(R.string.automatic),
+        step = step,
+        text = text ?: stringResource(R.string.automatic),
     ) {
         onChange(it.takeIf { it != auto })
     }
 }
+
+/** A gap between icons, in percent of their size. */
+@Composable
+private fun SpacingSetting(label: String, value: Int?, range: IntRange, onChange: (Int?) -> Unit) =
+    AutoNumberSetting(
+        label, value, range, step = 10, text = value?.let { stringResource(R.string.percent, it) }, onChange,
+    )
 
 @Composable
 private fun NumberSetting(
