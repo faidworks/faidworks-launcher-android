@@ -2,14 +2,18 @@ package com.faidworks.launcher.ui
 
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -67,6 +71,9 @@ import com.faidworks.launcher.apps.AppEntry
 import com.faidworks.launcher.apps.AppRepository
 import kotlinx.coroutines.launch
 
+private val GridPadding = 8.dp
+private val SmallestIcon = 28.dp
+
 @Composable
 fun AppDrawer(
     apps: List<AppEntry>?,
@@ -81,6 +88,8 @@ fun AppDrawer(
     onShowHiddenChange: (Boolean) -> Unit,
     repository: AppRepository,
     iconSize: Dp,
+    columns: Int?,
+    rows: Int?,
     onLaunch: (AppEntry) -> Unit,
     onLongPress: (AppEntry) -> Unit,
     onAddToHome: (AppEntry) -> Unit,
@@ -98,7 +107,7 @@ fun AppDrawer(
 
     val grid = @Composable { shown: List<AppEntry>, state: LazyGridState ->
         AppGrid(
-            shown, state, repository, iconSize, onLaunch, onLongPress, onAddToHome,
+            shown, state, repository, iconSize, columns, rows, onLaunch, onLongPress, onAddToHome,
             Modifier.nestedScroll(closeOnPull),
         )
     }
@@ -252,28 +261,58 @@ private fun AppGrid(
     state: LazyGridState,
     repository: AppRepository,
     iconSize: Dp,
+    columns: Int?,
+    rows: Int?,
     onLaunch: (AppEntry) -> Unit,
     onLongPress: (AppEntry) -> Unit,
     onAddToHome: (AppEntry) -> Unit,
     modifier: Modifier,
 ) {
     val addToHome = stringResource(R.string.add_to_home)
-    LazyVerticalGrid(
-        columns = GridCells.Adaptive(iconSize + 28.dp),
-        modifier = modifier.fillMaxSize(),
-        state = state,
-        contentPadding = PaddingValues(8.dp),
-    ) {
-        items(apps, key = { it.key }) { app ->
-            IconCell(
-                label = app.label,
-                onClick = { onLaunch(app) },
-                onLongClick = { onLongPress(app) },
-                actionLabel = addToHome,
-                onAction = { onAddToHome(app) },
-                modifier = Modifier.padding(vertical = 8.dp),
-            ) {
-                AppIcon(app, repository, iconSize)
+    val density = LocalDensity.current
+    BoxWithConstraints(modifier) {
+        // Everything in a cell except the icon: see IconCell.
+        val labelHeight = with(density) { MaterialTheme.typography.labelMedium.lineHeight.toDp() } + 6.dp
+        val cellPadding = 8.dp
+        val rowHeight = rows?.let {
+            // The rows keep their height when the keyboard covers some of them.
+            val keyboard = with(density) {
+                (WindowInsets.ime.getBottom(this) - WindowInsets.systemBars.getBottom(this))
+                    .coerceAtLeast(0).toDp()
+            }
+            // On a low screen, such as in landscape, fewer rows fit.
+            ((maxHeight + keyboard - GridPadding * 2) / it)
+                .coerceAtLeast(SmallestIcon + cellPadding + labelHeight)
+        }
+        // Icons shrink if the chosen grid has no room for their normal size.
+        val shownSize = minOf(
+            iconSize,
+            columns?.let { (maxWidth - GridPadding * 2) / it - cellPadding } ?: iconSize,
+            rowHeight?.let { it - cellPadding - labelHeight } ?: iconSize,
+        )
+        val cellModifier = if (rowHeight == null) {
+            Modifier.padding(vertical = 8.dp)
+        } else {
+            val spare = rowHeight - shownSize - cellPadding - labelHeight
+            Modifier.height(rowHeight).padding(top = spare / 2)
+        }
+        LazyVerticalGrid(
+            columns = columns?.let { GridCells.Fixed(it) } ?: GridCells.Adaptive(iconSize + 28.dp),
+            modifier = Modifier.fillMaxSize(),
+            state = state,
+            contentPadding = PaddingValues(GridPadding),
+        ) {
+            items(apps, key = { it.key }) { app ->
+                IconCell(
+                    label = app.label,
+                    onClick = { onLaunch(app) },
+                    onLongClick = { onLongPress(app) },
+                    actionLabel = addToHome,
+                    onAction = { onAddToHome(app) },
+                    modifier = cellModifier,
+                ) {
+                    AppIcon(app, repository, shownSize, loadSize = iconSize)
+                }
             }
         }
     }

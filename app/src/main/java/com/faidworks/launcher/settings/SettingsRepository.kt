@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Log
 import androidx.datastore.core.IOException
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
+import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
@@ -36,6 +37,10 @@ data class LauncherSettings(
     val workTab: Boolean = true,
     val homeSearch: Boolean = true,
     val drawerSearch: Boolean = true,
+    /** Null to fit as many as the icon size allows. */
+    val drawerColumns: Int? = null,
+    /** How many rows of the drawer fit on the screen. Null to space them by icon size. */
+    val drawerRows: Int? = null,
     /** Whether to explain an empty home screen. Off after its first use; not backed up. */
     val showHint: Boolean = true,
 ) {
@@ -47,12 +52,16 @@ data class LauncherSettings(
             dockColumns = grid.dockColumns.coerceIn(DockColumns),
         ),
         iconPercent = iconPercent.coerceIn(IconPercent),
+        drawerColumns = drawerColumns?.coerceIn(DrawerColumns),
+        drawerRows = drawerRows?.coerceIn(DrawerRows),
     )
 
     companion object {
         val Columns = 3..8
         val Rows = 3..9
         val DockColumns = 3..8
+        val DrawerColumns = 3..8
+        val DrawerRows = 3..10
         val IconPercent = 70..130
     }
 }
@@ -99,14 +108,20 @@ class SettingsRepository(private val context: Context) {
             it[DOCK_COLUMNS] = settings.grid.dockColumns
             it[ICON_PERCENT] = settings.iconPercent
             it[SHOW_LABELS] = settings.showLabels
-            if (settings.iconPack == null) it.remove(ICON_PACK) else it[ICON_PACK] = settings.iconPack
+            it.putOrRemove(ICON_PACK, settings.iconPack)
             settings.gestures.forEach { (gesture, action) -> it[gesture.key] = action.name }
             it[HIDDEN_APPS] = settings.hiddenApps
             it[WORK_TAB] = settings.workTab
             it[HOME_SEARCH] = settings.homeSearch
             it[DRAWER_SEARCH] = settings.drawerSearch
             it[SHOW_HINT] = settings.showHint
+            it.putOrRemove(DRAWER_COLUMNS, settings.drawerColumns)
+            it.putOrRemove(DRAWER_ROWS, settings.drawerRows)
         }
+    }
+
+    private fun <T> MutablePreferences.putOrRemove(key: Preferences.Key<T>, value: T?) {
+        if (value == null) remove(key) else this[key] = value
     }
 
     private fun Preferences.toSettings(): LauncherSettings {
@@ -128,6 +143,8 @@ class SettingsRepository(private val context: Context) {
             homeSearch = this[HOME_SEARCH] ?: default.homeSearch,
             drawerSearch = this[DRAWER_SEARCH] ?: default.drawerSearch,
             showHint = this[SHOW_HINT] ?: default.showHint,
+            drawerColumns = this[DRAWER_COLUMNS],
+            drawerRows = this[DRAWER_ROWS],
         ).coerced()
     }
 
@@ -143,6 +160,8 @@ class SettingsRepository(private val context: Context) {
         val WORK_TAB = booleanPreferencesKey("work_tab")
         val HOME_SEARCH = booleanPreferencesKey("home_search")
         val DRAWER_SEARCH = booleanPreferencesKey("drawer_search")
+        val DRAWER_COLUMNS = intPreferencesKey("drawer_columns")
+        val DRAWER_ROWS = intPreferencesKey("drawer_rows")
         val SHOW_HINT = booleanPreferencesKey("show_hint")
         val Gesture.key get() = stringPreferencesKey("gesture_$name")
     }

@@ -85,13 +85,17 @@ fun IconCell(
     }
 }
 
-/** An app's icon, or a placeholder if [app] is null. */
+/**
+ * An app's icon, or a placeholder if [app] is null. With a [loadSize], the icon is loaded at that
+ * size and scaled, to share the cached one.
+ */
 @Composable
 fun AppIcon(
     app: AppEntry?,
     repository: AppRepository,
     size: Dp,
     modifier: Modifier = Modifier,
+    loadSize: Dp = size,
 ) {
     if (app == null) {
         Box(
@@ -101,7 +105,7 @@ fun AppIcon(
         )
         return
     }
-    val sizePx = with(LocalDensity.current) { size.roundToPx() }
+    val sizePx = with(LocalDensity.current) { loadSize.roundToPx() }
     val pack = repository.iconPack
     var icon by remember(app, sizePx, pack) { mutableStateOf(repository.cachedIcon(app, sizePx)) }
     if (icon == null) {

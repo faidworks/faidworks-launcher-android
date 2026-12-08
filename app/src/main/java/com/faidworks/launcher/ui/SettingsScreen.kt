@@ -127,7 +127,17 @@ fun SettingsScreen(viewModel: LauncherViewModel, onBackUp: () -> Unit, onRestore
                 }
             }
 
-            SectionTitle(stringResource(R.string.settings_apps))
+            SectionTitle(stringResource(R.string.action_drawer))
+            AutoNumberSetting(
+                stringResource(R.string.columns), settings.drawerColumns, LauncherSettings.DrawerColumns,
+            ) {
+                viewModel.changeSettings(settings.copy(drawerColumns = it))
+            }
+            AutoNumberSetting(
+                stringResource(R.string.rows_on_screen), settings.drawerRows, LauncherSettings.DrawerRows,
+            ) {
+                viewModel.changeSettings(settings.copy(drawerRows = it))
+            }
             val hiddenCount = viewModel.apps.orEmpty().count(viewModel::isHidden)
             ClickableSetting(
                 stringResource(R.string.hidden_apps), hiddenCount.toString(), viewModel::openHiddenApps,
@@ -260,6 +270,20 @@ private fun SectionTitle(text: String) {
         color = MaterialTheme.colorScheme.primary,
         style = MaterialTheme.typography.titleSmall,
     )
+}
+
+/** A number that can also be null for automatic, which comes one step below the smallest. */
+@Composable
+private fun AutoNumberSetting(label: String, value: Int?, range: IntRange, onChange: (Int?) -> Unit) {
+    val auto = range.first - 1
+    NumberSetting(
+        label = label,
+        value = value ?: auto,
+        range = auto..range.last,
+        text = value?.toString() ?: stringResource(R.string.automatic),
+    ) {
+        onChange(it.takeIf { it != auto })
+    }
 }
 
 @Composable

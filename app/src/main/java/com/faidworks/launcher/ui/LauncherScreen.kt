@@ -147,6 +147,8 @@ fun LauncherScreen(
                 onShowHiddenChange = { viewModel.showHidden = it },
                 repository = viewModel.repository,
                 iconSize = viewModel.settings.iconSize,
+                columns = viewModel.settings.drawerColumns,
+                rows = viewModel.settings.drawerRows,
                 onLaunch = onLaunch,
                 onLongPress = { drag.pickUp(Dragged(it, source = null)) },
                 onAddToHome = viewModel::addToHome,
