@@ -38,6 +38,8 @@ Early development: usable, but many features are still missing.
 - **Notifications** (optional): only for the test notification in the settings.
 - **Accessibility service** (optional, off by default): Android requires it to lock the screen by gesture. It does not read the screen.
 
+See the [privacy policy](PRIVACY.md).
+
 ## Using it
 
 1. Open Faidworks Launcher and tap **Set as default launcher**, then pick it from the list.
@@ -104,6 +106,8 @@ Under `app/src/main/java/com/faidworks/launcher/`:
 - `ui/`: Compose screens and drag and drop
 
 `art/icon/` is for the original artwork of the app icon.
+
+`play/` has the texts and declarations for Google Play.
 
 `app/schemas/` holds the exported database schemas. Keep them in version control, as migrations depend on them.
 
