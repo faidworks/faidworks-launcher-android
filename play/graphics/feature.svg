@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1024" height="500" viewBox="0 0 1024 500">
+  <defs>
+    <radialGradient id="glow" cx="0.78" cy="0.5" r="0.6">
+      <stop offset="0" stop-color="#127478"/>
+      <stop offset="0.55" stop-color="#0c2a30"/>
+      <stop offset="1" stop-color="#05090c"/>
+    </radialGradient>
+    <clipPath id="left"><rect x="610" y="90" width="236" height="419.6" rx="24"/></clipPath>
+    <clipPath id="right"><rect x="770" y="40" width="236" height="419.6" rx="24"/></clipPath>
+  </defs>
+  <rect width="1024" height="500" fill="url(#glow)"/>
+  <!-- The logo, the same shape as art/icon/foreground.svg. -->
+  <path transform="translate(-21.6 13) scale(2.1)" fill="#FF0000" d="M40.53,80L40.53,46.4A18.4,18.4 0,0 1 58.93,28L67.47,28L67.47,33.78A4.28,4.28 0,0 1 63.19,38.06L58.97,38.06A6.42,6.42 0,0 0 52.55,44.48L52.55,45.38L66.27,45.38L66.27,53.35A2.91,2.91 0,0 1 63.36,56.26L52.55,56.26L52.55,73.67A6.33,6.33 0,0 1 46.21,80z"/>
+  <g font-family="Noto Sans, Roboto, sans-serif" fill="#ffffff">
+    <text x="61" y="262" font-size="52" font-weight="700">Faidworks</text>
+    <text x="61" y="322" font-size="52" font-weight="700">Launcher</text>
+    <text x="63" y="378" font-size="25" fill="#c3d5da">Folders, widgets and gestures.</text>
+    <text x="63" y="412" font-size="25" fill="#c3d5da">No ads, no trackers.</text>
+  </g>
+  <g transform="translate(-36 0)">
+    <rect x="604" y="84" width="248" height="431.6" rx="30" fill="#05090c"/>
+    <image x="610" y="90" width="236" height="419.6" clip-path="url(#left)" xlink:href="2-drawer.png"/>
+    <rect x="764" y="34" width="248" height="431.6" rx="30" fill="#05090c"/>
+    <image x="770" y="40" width="236" height="419.6" clip-path="url(#right)" xlink:href="1-home.png"/>
+  </g>
+</svg>
