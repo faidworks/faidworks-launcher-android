@@ -78,6 +78,8 @@ Under `app/src/main/java/com/faidworks/launcher/`:
 - `layout/`: home screen layout rules and storage (Room)
 - `ui/`: Compose screens and drag and drop
 
+`art/icon/` is for the original artwork of the app icon.
+
 `app/schemas/` holds the exported database schemas. Keep them in version control, as migrations depend on them.
 
 ## License
