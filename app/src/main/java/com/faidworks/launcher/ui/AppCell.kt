@@ -42,6 +42,10 @@ private val CellRipple = ripple(bounded = false, radius = 44.dp)
 /** The icon size chosen in the settings. */
 val LauncherSettings.iconSize: Dp get() = BaseIconSize * (iconPercent / 100f)
 val LauncherSettings.dockIconSize: Dp get() = BaseIconSize * (dockIconPercent / 100f)
+val LauncherSettings.drawerIconSize: Dp get() = BaseIconSize * (drawerIconPercent / 100f)
+
+/** How wide an icon may get, relative to its cell, where icons can overlap. */
+internal const val MaxOverlap = 1.25f
 
 /** An icon with its label. [onAction] gives screen reader users what others do by dragging. */
 @Composable

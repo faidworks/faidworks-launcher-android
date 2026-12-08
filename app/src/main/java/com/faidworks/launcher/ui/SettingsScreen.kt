@@ -94,51 +94,24 @@ fun SettingsScreen(viewModel: LauncherViewModel, onBackUp: () -> Unit, onRestore
             NumberSetting(stringResource(R.string.rows), grid.rows, LauncherSettings.Rows) {
                 viewModel.editedGrid = grid.copy(rows = it)
             }
-            NumberSetting(
-                stringResource(R.string.dock_columns), grid.dockColumns, LauncherSettings.DockColumns,
-            ) {
-                viewModel.editedGrid = grid.copy(dockColumns = it)
+            IconSizeSetting(settings.iconPercent, LauncherSettings.IconPercent) {
+                viewModel.changeSettings(settings.copy(iconPercent = it))
             }
             SwitchSetting(stringResource(R.string.show_labels), settings.showLabels) {
                 viewModel.changeSettings(settings.copy(showLabels = it))
             }
 
-            SectionTitle(stringResource(R.string.settings_icons))
+            SectionTitle(stringResource(R.string.settings_dock))
             NumberSetting(
-                label = stringResource(R.string.icon_size),
-                value = settings.iconPercent,
-                range = LauncherSettings.IconPercent,
-                step = 10,
-                text = stringResource(R.string.percent, settings.iconPercent),
+                stringResource(R.string.dock_columns), grid.dockColumns, LauncherSettings.DockColumns,
             ) {
-                viewModel.changeSettings(settings.copy(iconPercent = it))
+                viewModel.editedGrid = grid.copy(dockColumns = it)
             }
-            NumberSetting(
-                label = stringResource(R.string.dock_icon_size),
-                value = settings.dockIconPercent,
-                range = LauncherSettings.DockIconPercent,
-                step = 10,
-                text = stringResource(R.string.percent, settings.dockIconPercent),
-            ) {
+            IconSizeSetting(settings.dockIconPercent, LauncherSettings.DockIconPercent) {
                 viewModel.changeSettings(settings.copy(dockIconPercent = it))
             }
-            SpacingSetting(
-                stringResource(R.string.dock_spacing), settings.dockSpacing, LauncherSettings.DockSpacing,
-            ) {
+            SpacingSetting(settings.dockSpacing) {
                 viewModel.changeSettings(settings.copy(dockSpacing = it))
-            }
-
-            SectionTitle(stringResource(R.string.icon_pack))
-            IconPackSetting(viewModel)
-
-            SectionTitle(stringResource(R.string.settings_gestures))
-            Gesture.entries.forEach { gesture ->
-                GestureSetting(gesture, settings.gestures[gesture] ?: GestureAction.NONE) {
-                    viewModel.changeSettings(settings.copy(gestures = settings.gestures + (gesture to it)))
-                    if (it == GestureAction.LOCK_SCREEN && !LockScreenService.isEnabled) {
-                        viewModel.askForLockAccess = true
-                    }
-                }
             }
 
             SectionTitle(stringResource(R.string.action_drawer))
@@ -152,12 +125,13 @@ fun SettingsScreen(viewModel: LauncherViewModel, onBackUp: () -> Unit, onRestore
             ) {
                 viewModel.changeSettings(settings.copy(drawerRows = it))
             }
-            SpacingSetting(
-                stringResource(R.string.icon_spacing), settings.drawerSpacing, LauncherSettings.DrawerSpacing,
-            ) {
+            IconSizeSetting(settings.drawerIconPercent, LauncherSettings.DrawerIconPercent) {
+                viewModel.changeSettings(settings.copy(drawerIconPercent = it))
+            }
+            SpacingSetting(settings.drawerSpacing) {
                 viewModel.changeSettings(settings.copy(drawerSpacing = it))
             }
-            SwitchSetting(stringResource(R.string.drawer_labels), settings.drawerLabels) {
+            SwitchSetting(stringResource(R.string.show_labels), settings.drawerLabels) {
                 viewModel.changeSettings(settings.copy(drawerLabels = it))
             }
             val hiddenCount = viewModel.apps.orEmpty().count(viewModel::isHidden)
@@ -167,6 +141,19 @@ fun SettingsScreen(viewModel: LauncherViewModel, onBackUp: () -> Unit, onRestore
             if (viewModel.workProfileOn != null) {
                 SwitchSetting(stringResource(R.string.work_tab), settings.workTab) {
                     viewModel.changeSettings(settings.copy(workTab = it))
+                }
+            }
+
+            SectionTitle(stringResource(R.string.icon_pack))
+            IconPackSetting(viewModel)
+
+            SectionTitle(stringResource(R.string.settings_gestures))
+            Gesture.entries.forEach { gesture ->
+                GestureSetting(gesture, settings.gestures[gesture] ?: GestureAction.NONE) {
+                    viewModel.changeSettings(settings.copy(gestures = settings.gestures + (gesture to it)))
+                    if (it == GestureAction.LOCK_SCREEN && !LockScreenService.isEnabled) {
+                        viewModel.askForLockAccess = true
+                    }
                 }
             }
 
@@ -318,10 +305,24 @@ private fun AutoNumberSetting(
 
 /** A gap between icons, in percent of their size. */
 @Composable
-private fun SpacingSetting(label: String, value: Int?, range: IntRange, onChange: (Int?) -> Unit) =
-    AutoNumberSetting(
-        label, value, range, step = 10, text = value?.let { stringResource(R.string.percent, it) }, onChange,
-    )
+private fun SpacingSetting(value: Int?, onChange: (Int?) -> Unit) = AutoNumberSetting(
+    label = stringResource(R.string.icon_spacing),
+    value = value,
+    range = LauncherSettings.Spacing,
+    step = 10,
+    text = value?.let { stringResource(R.string.percent, it) },
+    onChange = onChange,
+)
+
+@Composable
+private fun IconSizeSetting(value: Int, range: IntRange, onChange: (Int) -> Unit) = NumberSetting(
+    label = stringResource(R.string.icon_size),
+    value = value,
+    range = range,
+    step = 10,
+    text = stringResource(R.string.percent, value),
+    onChange = onChange,
+)
 
 @Composable
 private fun NumberSetting(

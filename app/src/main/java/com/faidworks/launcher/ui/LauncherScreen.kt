@@ -65,7 +65,7 @@ fun LauncherScreen(
         viewModel.layout.orEmpty().pageCount() + if (drag.dragged != null) 1 else 0
     }
 
-    val iconPx = with(LocalDensity.current) { viewModel.settings.iconSize.roundToPx() }
+    val iconPx = with(LocalDensity.current) { viewModel.settings.drawerIconSize.roundToPx() }
     LaunchedEffect(viewModel.apps, iconPx, viewModel.repository.iconPack) {
         viewModel.repository.preloadIcons(viewModel.apps.orEmpty(), iconPx)
     }
@@ -146,7 +146,7 @@ fun LauncherScreen(
                 showHidden = viewModel.showHidden,
                 onShowHiddenChange = { viewModel.showHidden = it },
                 repository = viewModel.repository,
-                iconSize = viewModel.settings.iconSize,
+                iconSize = viewModel.settings.drawerIconSize,
                 columns = viewModel.settings.drawerColumns,
                 rows = viewModel.settings.drawerRows,
                 spacing = viewModel.settings.drawerSpacing,

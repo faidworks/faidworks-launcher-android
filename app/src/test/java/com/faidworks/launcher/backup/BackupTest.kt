@@ -16,6 +16,7 @@ class BackupTest {
         grid = GridSpec(5, 6, 3),
         iconPercent = 120,
         dockIconPercent = 60,
+        drawerIconPercent = 160,
         showLabels = false,
         iconPack = "com.pack",
         gestures = mapOf(
@@ -66,9 +67,12 @@ class BackupTest {
     }
 
     @Test
-    fun usesIconSizeForDockInOlderBackups() {
-        val json = Backup(settings, items).toJson().lines().filterNot { "dockIconPercent" in it }
-        assertEquals(120, parseBackup(json.joinToString("\n")).settings.dockIconPercent)
+    fun usesOneIconSizeFromOlderBackups() {
+        val json = Backup(settings, items).toJson().lines()
+            .filterNot { "dockIconPercent" in it || "drawerIconPercent" in it }
+        val result = parseBackup(json.joinToString("\n")).settings
+        assertEquals(120, result.dockIconPercent)
+        assertEquals(120, result.drawerIconPercent)
     }
 
     @Test

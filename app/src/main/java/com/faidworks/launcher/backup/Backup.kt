@@ -30,6 +30,7 @@ fun Backup.toJson(): String {
         .put("dockColumns", settings.grid.dockColumns)
         .put("iconPercent", settings.iconPercent)
         .put("dockIconPercent", settings.dockIconPercent)
+        .put("drawerIconPercent", settings.drawerIconPercent)
         .put("showLabels", settings.showLabels)
         .putOpt("iconPack", settings.iconPack)
         .put("gestures", gestures)
@@ -94,6 +95,7 @@ private fun parseSettings(json: JSONObject): LauncherSettings {
         iconPercent = iconPercent,
         // Older backups have one size for all icons.
         dockIconPercent = json.optInt("dockIconPercent", iconPercent),
+        drawerIconPercent = json.optInt("drawerIconPercent", iconPercent),
         showLabels = json.optBoolean("showLabels", default.showLabels),
         iconPack = json.optString("iconPack").ifEmpty { null },
         gestures = default.gestures.mapValues { (gesture, fallback) ->

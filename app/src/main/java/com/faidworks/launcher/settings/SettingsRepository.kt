@@ -26,6 +26,7 @@ import kotlinx.coroutines.launch
 
 data class LauncherSettings(
     val grid: GridSpec = GridSpec(),
+    /** For the home screen and folders. */
     val iconPercent: Int = 100,
     val dockIconPercent: Int = 100,
     /** The gap between dock icons, in percent of their size. Null to fill the width. */
@@ -45,6 +46,7 @@ data class LauncherSettings(
     val drawerColumns: Int? = null,
     /** How many rows of the drawer fit on the screen. Null to space them by icon size. */
     val drawerRows: Int? = null,
+    val drawerIconPercent: Int = 100,
     /** The gap between drawer icons, in percent of their size. Null for the normal one. */
     val drawerSpacing: Int? = null,
     /** Whether to explain an empty home screen. Off after its first use; not backed up. */
@@ -59,10 +61,11 @@ data class LauncherSettings(
         ),
         iconPercent = iconPercent.coerceIn(IconPercent),
         dockIconPercent = dockIconPercent.coerceIn(DockIconPercent),
-        dockSpacing = dockSpacing?.coerceIn(DockSpacing),
+        dockSpacing = dockSpacing?.coerceIn(Spacing),
         drawerColumns = drawerColumns?.coerceIn(DrawerColumns),
         drawerRows = drawerRows?.coerceIn(DrawerRows),
-        drawerSpacing = drawerSpacing?.coerceIn(DrawerSpacing),
+        drawerIconPercent = drawerIconPercent.coerceIn(DrawerIconPercent),
+        drawerSpacing = drawerSpacing?.coerceIn(Spacing),
     )
 
     companion object {
@@ -73,10 +76,10 @@ data class LauncherSettings(
         val DrawerRows = 3..10
         val IconPercent = 70..130
         val DockIconPercent = 50..200
+        val DrawerIconPercent = 50..200
 
         /** At the lowest value the icons overlap. */
-        val DockSpacing = -20..100
-        val DrawerSpacing = 0..100
+        val Spacing = -20..100
     }
 }
 
@@ -122,6 +125,7 @@ class SettingsRepository(private val context: Context) {
             it[DOCK_COLUMNS] = settings.grid.dockColumns
             it[ICON_PERCENT] = settings.iconPercent
             it[DOCK_ICON_PERCENT] = settings.dockIconPercent
+            it[DRAWER_ICON_PERCENT] = settings.drawerIconPercent
             it[SHOW_LABELS] = settings.showLabels
             it.putOrRemove(ICON_PACK, settings.iconPack)
             settings.gestures.forEach { (gesture, action) -> it[gesture.key] = action.name }
@@ -151,8 +155,9 @@ class SettingsRepository(private val context: Context) {
                 dockColumns = this[DOCK_COLUMNS] ?: default.grid.dockColumns,
             ),
             iconPercent = this[ICON_PERCENT] ?: default.iconPercent,
-            // The dock used to share the size of the other icons.
+            // The dock and drawer used to share the size of the other icons.
             dockIconPercent = this[DOCK_ICON_PERCENT] ?: this[ICON_PERCENT] ?: default.dockIconPercent,
+            drawerIconPercent = this[DRAWER_ICON_PERCENT] ?: this[ICON_PERCENT] ?: default.drawerIconPercent,
             showLabels = this[SHOW_LABELS] ?: default.showLabels,
             iconPack = this[ICON_PACK],
             gestures = default.gestures.mapValues { (gesture, fallback) ->
@@ -178,6 +183,7 @@ class SettingsRepository(private val context: Context) {
         val DOCK_COLUMNS = intPreferencesKey("dock_columns")
         val ICON_PERCENT = intPreferencesKey("icon_percent")
         val DOCK_ICON_PERCENT = intPreferencesKey("dock_icon_percent")
+        val DRAWER_ICON_PERCENT = intPreferencesKey("drawer_icon_percent")
         val SHOW_LABELS = booleanPreferencesKey("show_labels")
         val ICON_PACK = stringPreferencesKey("icon_pack")
         val HIDDEN_APPS = stringSetPreferencesKey("hidden_apps")

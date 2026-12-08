@@ -86,9 +86,6 @@ private const val EDGE_HOLD_MS = 600L
 /** Space that a cell needs besides its icon to fit a label below it. */
 private val LabelSpace = 28.dp
 
-/** How wide a dock icon may get, relative to its cell. */
-private const val DockOverlap = 1.25f
-
 @Composable
 fun HomeScreen(
     viewModel: LauncherViewModel,
@@ -200,7 +197,7 @@ fun HomeScreen(
         ) {
             // If the width does not allow both, the size of the icons matters more than the gaps.
             val widestCell = maxWidth / grid.dockColumns
-            val iconSize = viewModel.settings.dockIconSize.coerceAtMost(widestCell * DockOverlap)
+            val iconSize = viewModel.settings.dockIconSize.coerceAtMost(widestCell * MaxOverlap)
             val cellWidth = viewModel.settings.dockSpacing
                 ?.let { (iconSize * (1 + it / 100f)).coerceAtMost(widestCell) }
                 ?: widestCell
@@ -304,7 +301,7 @@ private fun CellGrid(
             cell.height >= wantedSize + LabelSpace
         val iconSize = wantedSize
             .coerceAtMost(cell.height - 8.dp)
-            .coerceAtMost(if (inDock) cell.width * DockOverlap else cell.width - 8.dp)
+            .coerceAtMost(if (inDock) cell.width * MaxOverlap else cell.width - 8.dp)
         items.forEach { item ->
             key(item.id) {
                 Box(Modifier.cellArea(item.area, cell), contentAlignment = Alignment.Center) {
