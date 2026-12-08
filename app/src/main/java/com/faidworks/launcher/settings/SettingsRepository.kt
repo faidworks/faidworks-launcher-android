@@ -13,6 +13,10 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.faidworks.launcher.drawer.DrawerFolder
+import com.faidworks.launcher.drawer.cleaned
+import com.faidworks.launcher.drawer.parseDrawerFolders
+import com.faidworks.launcher.drawer.toJson
 import com.faidworks.launcher.gestures.DefaultGestures
 import com.faidworks.launcher.gestures.Gesture
 import com.faidworks.launcher.gestures.GestureAction
@@ -23,6 +27,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import org.json.JSONArray
+import org.json.JSONException
 
 data class LauncherSettings(
     val grid: GridSpec = GridSpec(),
@@ -41,6 +47,7 @@ data class LauncherSettings(
     val gestures: Map<Gesture, GestureAction> = DefaultGestures,
     /** Keys of apps to leave out of the drawer. */
     val hiddenApps: Set<String> = emptySet(),
+    val drawerFolders: List<DrawerFolder> = emptyList(),
     /** Whether work apps get their own tab in the drawer instead of being mixed in. */
     val workTab: Boolean = true,
     val homeSearch: Boolean = true,
@@ -70,6 +77,7 @@ data class LauncherSettings(
         drawerRows = drawerRows?.coerceIn(DrawerRows),
         drawerIconPercent = drawerIconPercent.coerceIn(DrawerIconPercent),
         drawerSpacing = drawerSpacing?.coerceIn(Spacing),
+        drawerFolders = drawerFolders.cleaned(),
     )
 
     companion object {
@@ -136,6 +144,7 @@ class SettingsRepository(private val context: Context) {
             it[THEMED_ICONS] = settings.themedIcons
             settings.gestures.forEach { (gesture, action) -> it[gesture.key] = action.name }
             it[HIDDEN_APPS] = settings.hiddenApps
+            it[DRAWER_FOLDERS] = settings.drawerFolders.toJson().toString()
             it[WORK_TAB] = settings.workTab
             it[HOME_SEARCH] = settings.homeSearch
             it[DRAWER_SEARCH] = settings.drawerSearch
@@ -172,6 +181,7 @@ class SettingsRepository(private val context: Context) {
                 GestureAction.named(this[gesture.key]) ?: fallback
             },
             hiddenApps = this[HIDDEN_APPS].orEmpty(),
+            drawerFolders = this[DRAWER_FOLDERS]?.let(::readFolders).orEmpty(),
             workTab = this[WORK_TAB] ?: default.workTab,
             homeSearch = this[HOME_SEARCH] ?: default.homeSearch,
             drawerSearch = this[DRAWER_SEARCH] ?: default.drawerSearch,
@@ -182,6 +192,13 @@ class SettingsRepository(private val context: Context) {
             dockSpacing = this[DOCK_SPACING],
             drawerSpacing = this[DRAWER_SPACING],
         ).coerced()
+    }
+
+    private fun readFolders(json: String): List<DrawerFolder> = try {
+        parseDrawerFolders(JSONArray(json))
+    } catch (e: JSONException) {
+        Log.w(TAG, "Cannot read drawer folders", e)
+        emptyList()
     }
 
     private companion object {
@@ -197,6 +214,7 @@ class SettingsRepository(private val context: Context) {
         val ICON_PACK = stringPreferencesKey("icon_pack")
         val THEMED_ICONS = booleanPreferencesKey("themed_icons")
         val HIDDEN_APPS = stringSetPreferencesKey("hidden_apps")
+        val DRAWER_FOLDERS = stringPreferencesKey("drawer_folders")
         val WORK_TAB = booleanPreferencesKey("work_tab")
         val HOME_SEARCH = booleanPreferencesKey("home_search")
         val DRAWER_SEARCH = booleanPreferencesKey("drawer_search")

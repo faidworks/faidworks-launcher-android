@@ -20,11 +20,19 @@ import com.faidworks.launcher.apps.PrivateSpace
 import com.faidworks.launcher.apps.Profile
 import com.faidworks.launcher.apps.ProfileStates
 import com.faidworks.launcher.apps.allowedBy
+import com.faidworks.launcher.apps.drawerTabs
+import com.faidworks.launcher.apps.onTab
 import com.faidworks.launcher.apps.searchApps
 import com.faidworks.launcher.backup.Backup
 import com.faidworks.launcher.backup.InvalidBackupException
 import com.faidworks.launcher.backup.parseBackup
 import com.faidworks.launcher.backup.toJson
+import com.faidworks.launcher.drawer.DrawerFolder
+import com.faidworks.launcher.drawer.ShownFolder
+import com.faidworks.launcher.drawer.shownWith
+import com.faidworks.launcher.drawer.withApp
+import com.faidworks.launcher.drawer.withNewFolder
+import com.faidworks.launcher.drawer.withoutApp
 import com.faidworks.launcher.layout.Edge
 import com.faidworks.launcher.layout.GridSpec
 import com.faidworks.launcher.layout.HomeItem
@@ -98,6 +106,20 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     /** Whether to stay on this screen while Android asks for the screen lock to open a profile. */
     private var awaitingUnlock = false
+
+    /** The drawer folder that is open, with the tab it was opened on. */
+    private var openDrawerFolder by mutableStateOf<Pair<Int, Profile>?>(null)
+
+    /** The open drawer folder, if it still has apps to show. */
+    val shownDrawerFolder: ShownFolder? by derivedStateOf {
+        openDrawerFolder?.let { (id, tab) ->
+            val onTab = results.orEmpty().onTab(tab, drawerTabs(profiles, settings.workTab))
+            settings.drawerFolders.filter { it.id == id }.shownWith(onTab).firstOrNull()
+        }
+    }
+
+    /** The app for which the user is picking a drawer folder. */
+    var addingToFolder by mutableStateOf<AppEntry?>(null)
 
     /** Whether the drawer includes hidden apps. Lasts until the drawer is opened again. */
     var showHidden by mutableStateOf(false)
@@ -241,6 +263,32 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         changeSettings(settings.copy(hiddenApps = if (hidden) keys + app.key else keys - app.key))
     }
 
+    fun openDrawerFolder(id: Int, tab: Profile) {
+        openDrawerFolder = id to tab
+    }
+
+    fun closeDrawerFolder() {
+        openDrawerFolder = null
+    }
+
+    fun isInDrawerFolder(app: AppEntry): Boolean = settings.drawerFolders.any { app.key in it.apps }
+
+    fun addToDrawerFolder(app: AppEntry, folderId: Int) = changeFolders { it.withApp(app.key, folderId) }
+
+    fun addToNewDrawerFolder(app: AppEntry, name: String) = changeFolders { it.withNewFolder(name, app.key) }
+
+    fun removeFromDrawerFolder(app: AppEntry) = changeFolders { it.withoutApp(app.key) }
+
+    fun renameDrawerFolder(id: Int, name: String) = changeFolders { folders ->
+        folders.map { if (it.id == id) it.copy(name = name) else it }
+    }
+
+    /** The apps of the folder go back to the drawer. */
+    fun deleteDrawerFolder(id: Int) = changeFolders { folders -> folders.filter { it.id != id } }
+
+    private fun changeFolders(change: (List<DrawerFolder>) -> List<DrawerFolder>) =
+        changeSettings(settings.copy(drawerFolders = change(settings.drawerFolders)))
+
     /** Opens the menu for an empty spot on [page]. */
     fun openMenu(page: Int, position: Offset) {
         stopResizing()
@@ -289,7 +337,11 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     fun onBack() {
         val parent = settingsPage.parent
-        if (screen == Screen.SETTINGS && parent != null) settingsPage = parent else showHome()
+        when {
+            screen == Screen.SETTINGS && parent != null -> settingsPage = parent
+            shownDrawerFolder != null -> closeDrawerFolder()
+            else -> showHome()
+        }
     }
 
     /** Closes whatever is in front of the plain home screen. */
@@ -300,6 +352,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         stopResizing()
         closeMenu()
         closeAppMenu()
+        closeDrawerFolder()
+        addingToFolder = null
         openFolderId = null
         if (editedGrid != grid) {
             changeSettings(settings.copy(grid = editedGrid))

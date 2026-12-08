@@ -81,6 +81,9 @@ import com.faidworks.launcher.apps.ProfileStates
 import com.faidworks.launcher.apps.drawerTabs
 import com.faidworks.launcher.apps.normalizeForSearch
 import com.faidworks.launcher.apps.onTab
+import com.faidworks.launcher.drawer.DrawerFolder
+import com.faidworks.launcher.drawer.ShownFolder
+import com.faidworks.launcher.drawer.shownWith
 import com.faidworks.launcher.notifications.NotificationDotService
 import kotlinx.coroutines.launch
 
@@ -98,6 +101,9 @@ fun AppDrawer(
     separateWork: Boolean,
     onSwitchProfile: (Profile, Boolean) -> Unit,
     onPrivateSettings: () -> Unit,
+    folders: List<DrawerFolder>,
+    onOpenFolder: (Int, Profile) -> Unit,
+    onDeleteFolder: (Int) -> Unit,
     showHidden: Boolean,
     onShowHiddenChange: (Boolean) -> Unit,
     repository: AppRepository,
@@ -133,9 +139,16 @@ fun AppDrawer(
         }
     }
 
-    val grid = @Composable { shown: List<AppEntry>, state: LazyGridState ->
+    // A search looks inside folders, so it shows only apps.
+    val shownFolders = if (query.isBlank()) folders else emptyList()
+    val grid = @Composable { shown: List<AppEntry>, state: LazyGridState, tab: Profile ->
+        val foldersHere = remember(shown, shownFolders) { shownFolders.shownWith(shown) }
+        val others = remember(shown, foldersHere) {
+            val inFolders = foldersHere.flatMapTo(HashSet()) { it.apps }
+            shown.filter { it !in inFolders }
+        }
         AppGrid(
-            shown, state, repository, iconSize, columns, rows, spacing, showLabels,
+            foldersHere, { onOpenFolder(it, tab) }, onDeleteFolder, others, state, repository, iconSize, columns, rows, spacing, showLabels,
             onLaunch, onLongPress, onAddToHome,
             Modifier.nestedScroll(closeOnPull),
         )
@@ -204,13 +217,13 @@ fun AppDrawer(
                     val tab = tabs[page]
                     val shown = appsByTab.getValue(tab)
                     when (tab) {
-                        Profile.PERSONAL -> grid(shown, gridState)
+                        Profile.PERSONAL -> grid(shown, gridState, tab)
                         Profile.WORK -> Column {
                             val on = profiles.workOn == true
                             WorkProfileSwitch(on) { onSwitchProfile(Profile.WORK, it) }
                             // Dimmed while off. Android offers to turn it on if one is opened.
                             Box(if (on) Modifier else Modifier.alpha(0.4f)) {
-                                grid(shown, workGridState)
+                                grid(shown, workGridState, tab)
                             }
                         }
                         Profile.PRIVATE -> if (profiles.privateSpace == PrivateSpace.UNLOCKED) {
@@ -219,7 +232,7 @@ fun AppDrawer(
                                     onSettings = onPrivateSettings,
                                     onLock = { onSwitchProfile(Profile.PRIVATE, false) },
                                 )
-                                grid(shown, privateGridState)
+                                grid(shown, privateGridState, tab)
                             }
                         } else {
                             LockedPrivateSpace(
@@ -230,7 +243,7 @@ fun AppDrawer(
                     }
                 }
             } else {
-                grid(apps.orEmpty(), gridState)
+                grid(apps.orEmpty(), gridState, Profile.PERSONAL)
             }
         }
     }
@@ -352,6 +365,9 @@ private fun WorkProfileSwitch(on: Boolean, onChange: (Boolean) -> Unit) {
 
 @Composable
 private fun AppGrid(
+    folders: List<ShownFolder>,
+    onOpenFolder: (Int) -> Unit,
+    onDeleteFolder: (Int) -> Unit,
     apps: List<AppEntry>,
     state: LazyGridState,
     repository: AppRepository,
@@ -420,6 +436,14 @@ private fun AppGrid(
             state = state,
             contentPadding = PaddingValues(GridPadding + sidePadding, GridPadding),
         ) {
+            items(folders, key = { it.folder.id }, contentType = { "folder" }) {
+                DrawerFolderCell(
+                    it, repository, shownSize, showLabels,
+                    onOpen = { onOpenFolder(it.folder.id) },
+                    onDelete = { onDeleteFolder(it.folder.id) },
+                    modifier = cellModifier,
+                )
+            }
             items(apps, key = { it.key }) { app ->
                 IconCell(
                     label = app.label,

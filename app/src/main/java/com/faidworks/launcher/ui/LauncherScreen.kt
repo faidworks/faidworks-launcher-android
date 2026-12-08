@@ -149,6 +149,9 @@ fun LauncherScreen(
                     }
                 },
                 onPrivateSettings = onPrivateSettings,
+                folders = viewModel.settings.drawerFolders,
+                onOpenFolder = viewModel::openDrawerFolder,
+                onDeleteFolder = viewModel::deleteDrawerFolder,
                 showHidden = viewModel.showHidden,
                 onShowHiddenChange = { viewModel.showHidden = it },
                 repository = viewModel.repository,
@@ -178,6 +181,8 @@ fun LauncherScreen(
             SettingsScreen(viewModel, onBackUp, onRestore)
         }
         if (viewModel.askForLockAccess) LockAccessDialog(onClose = { viewModel.askForLockAccess = false })
+        viewModel.shownDrawerFolder?.let { DrawerFolderPopup(viewModel, it, onLaunch) }
+        viewModel.addingToFolder?.let { AddToFolderDialog(viewModel, it) }
         viewModel.openFolder?.let { FolderPopup(viewModel, it, onLaunch) }
         viewModel.appMenu?.let {
             Box(Modifier.align(AbsoluteAlignment.TopLeft).absoluteOffset { it.position.round() }) {

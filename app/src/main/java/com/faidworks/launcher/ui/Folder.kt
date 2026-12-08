@@ -32,6 +32,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -58,6 +59,7 @@ import androidx.compose.ui.unit.toSize
 import com.faidworks.launcher.LauncherViewModel
 import com.faidworks.launcher.R
 import com.faidworks.launcher.apps.AppEntry
+import com.faidworks.launcher.apps.AppRepository
 import com.faidworks.launcher.layout.HomeItem
 import com.faidworks.launcher.layout.inFolder
 import com.faidworks.launcher.notifications.NotificationDotService
@@ -70,27 +72,33 @@ fun folderLabel(folder: HomeItem): String =
 @Composable
 fun FolderIcon(viewModel: LauncherViewModel, folder: HomeItem, size: Dp) {
     val apps = viewModel.layout.orEmpty().inFolder(folder.id).take(4)
+    FolderIcon(
+        apps.map { viewModel.appsByKey?.get(it.appKey) }, viewModel.repository, size,
+        background = MaterialTheme.colorScheme.surface.copy(alpha = 0.7f),
+    )
+}
+
+/** Shows the first four of [apps], where null stands for one that is unavailable. */
+@Composable
+fun FolderIcon(apps: List<AppEntry?>, repository: AppRepository, size: Dp, background: Color) {
     Column(
         modifier = Modifier
             .size(size)
-            .background(
-                MaterialTheme.colorScheme.surface.copy(alpha = 0.7f),
-                RoundedCornerShape(size * 0.3f),
-            )
+            .background(background, RoundedCornerShape(size * 0.3f))
             .padding(size * 0.12f),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
-        apps.chunked(2).forEach { row ->
+        apps.take(4).chunked(2).forEach { row ->
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
                 row.forEach {
-                    AppIcon(viewModel.appsByKey?.get(it.appKey), viewModel.repository, size * 0.35f)
+                    AppIcon(it, repository, size * 0.35f)
                 }
             }
         }
     }
 }
 
-/** An open folder over the home screen. A tap beside it closes it. */
+/** An open folder over the home screen. */
 @Composable
 fun FolderPopup(viewModel: LauncherViewModel, folder: HomeItem, onLaunch: (AppEntry) -> Unit) {
     val drag = viewModel.drag
@@ -101,55 +109,76 @@ fun FolderPopup(viewModel: LauncherViewModel, folder: HomeItem, onLaunch: (AppEn
     val iconSize = viewModel.settings.iconSize
     val dotColor = MaterialTheme.colorScheme.primary
     val dotDescription = stringResource(R.string.has_notifications)
+    FolderWindow(
+        id = folder.id,
+        name = folder.folderName.orEmpty(),
+        onRename = { viewModel.renameFolder(folder, it) },
+        onClose = viewModel::showHome,
+        cardModifier = Modifier.onGloballyPositioned { bounds.card = it.boundsInRoot() },
+    ) {
+        LazyVerticalGrid(
+            columns = GridCells.Adaptive(iconSize + 28.dp),
+            modifier = Modifier
+                .heightIn(max = 420.dp)
+                .onGloballyPositioned { bounds.grid = it.boundsInRoot() },
+            state = gridState,
+        ) {
+            items(viewModel.layout.orEmpty().inFolder(folder.id), key = { it.id }) { item ->
+                val app = viewModel.appsByKey?.get(item.appKey)
+                IconCell(
+                    label = app?.label ?: stringResource(R.string.unavailable),
+                    onClick = { app?.let(onLaunch) },
+                    onLongClick = { drag.pickUp(Dragged(app, item)) },
+                    actionLabel = stringResource(R.string.remove),
+                    onAction = { viewModel.removeItem(item) },
+                    modifier = Modifier
+                        .animateItem()
+                        .graphicsLayer { alpha = if (drag.dragged?.source?.id == item.id) 0.3f else 1f }
+                        .padding(vertical = 8.dp),
+                ) {
+                    AppIcon(
+                        app, viewModel.repository, iconSize,
+                        Modifier.notificationDot(dotColor, dotDescription) {
+                            NotificationDotService.hasDot(app)
+                        },
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** A card with the folder's name, which can be edited, above its apps. A tap beside it closes it. */
+@Composable
+fun FolderWindow(
+    id: Any,
+    name: String,
+    onRename: (String) -> Unit,
+    onClose: () -> Unit,
+    cardModifier: Modifier = Modifier,
+    apps: @Composable () -> Unit,
+) {
+    val currentOnClose by rememberUpdatedState(onClose)
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(Color.Black.copy(alpha = 0.5f))
-            .pointerInput(viewModel) { detectTapGestures { viewModel.showHome() } }
+            .pointerInput(Unit) { detectTapGestures { currentOnClose() } }
             .safeDrawingPadding()
             .padding(24.dp),
         contentAlignment = Alignment.Center,
     ) {
         Surface(
-            modifier = Modifier
+            modifier = cardModifier
                 .widthIn(max = 420.dp)
-                .onGloballyPositioned { bounds.card = it.boundsInRoot() }
                 // Keeps taps between the icons from closing the folder.
                 .pointerInput(Unit) { detectTapGestures {} },
             shape = RoundedCornerShape(28.dp),
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
         ) {
             Column(Modifier.padding(16.dp)) {
-                FolderName(viewModel, folder)
-                LazyVerticalGrid(
-                    columns = GridCells.Adaptive(iconSize + 28.dp),
-                    modifier = Modifier
-                        .heightIn(max = 420.dp)
-                        .onGloballyPositioned { bounds.grid = it.boundsInRoot() },
-                    state = gridState,
-                ) {
-                    items(viewModel.layout.orEmpty().inFolder(folder.id), key = { it.id }) { item ->
-                        val app = viewModel.appsByKey?.get(item.appKey)
-                        IconCell(
-                            label = app?.label ?: stringResource(R.string.unavailable),
-                            onClick = { app?.let(onLaunch) },
-                            onLongClick = { drag.pickUp(Dragged(app, item)) },
-                            actionLabel = stringResource(R.string.remove),
-                            onAction = { viewModel.removeItem(item) },
-                            modifier = Modifier
-                                .animateItem()
-                                .graphicsLayer { alpha = if (drag.dragged?.source?.id == item.id) 0.3f else 1f }
-                                .padding(vertical = 8.dp),
-                        ) {
-                            AppIcon(
-                                app, viewModel.repository, iconSize,
-                                Modifier.notificationDot(dotColor, dotDescription) {
-                                    NotificationDotService.hasDot(app)
-                                },
-                            )
-                        }
-                    }
-                }
+                FolderName(id, name, onRename)
+                apps()
             }
         }
     }
@@ -208,14 +237,14 @@ private fun LazyGridState.positionAt(point: Offset, rtl: Boolean): Int? {
 }
 
 @Composable
-private fun FolderName(viewModel: LauncherViewModel, folder: HomeItem) {
+private fun FolderName(id: Any, initialName: String, onRename: (String) -> Unit) {
     val focusManager = LocalFocusManager.current
-    var name by remember(folder.id) { mutableStateOf(folder.folderName.orEmpty()) }
+    var name by remember(id) { mutableStateOf(initialName) }
     TextField(
         value = name,
         onValueChange = {
             name = it
-            viewModel.renameFolder(folder, it.trim())
+            onRename(it.trim())
         },
         modifier = Modifier.fillMaxWidth(),
         textStyle = MaterialTheme.typography.titleMedium.copy(textAlign = TextAlign.Center),

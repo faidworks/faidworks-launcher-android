@@ -12,6 +12,7 @@ Early development: usable, but many features are still missing.
 - Home screen pages and a dock, arranged by drag and drop
 - Widgets that can be moved and resized
 - Folders, whose apps can be rearranged by dragging
+- Separate folders in the app drawer
 - Notification dots
 - App shortcuts, hide, app info and uninstall from the menu of each icon
 - Themed icons, icon packs, adjustable icon sizes, spacing and grids for the home screen and drawer
@@ -24,7 +25,7 @@ Early development: usable, but many features are still missing.
 
 ## Planned
 
-- [ ] Folders and tabs in the app drawer
+- [ ] Custom tabs in the app drawer
 
 ## Permissions
 
@@ -42,7 +43,7 @@ Early development: usable, but many features are still missing.
 3. Long-press an app in the drawer and drag it to the home screen or dock.
 4. Drag an icon to move it, to the screen edge to change page, or to **Remove** at the top.
 5. Drop an app on the middle of another to make a folder. Drop it nearer the edge to swap the two. In an open folder, drag an app to rearrange it, or out of the folder to take it out.
-6. Long-press an icon and let go for its shortcuts and other actions.
+6. Long-press an icon and let go for its shortcuts and other actions. In the drawer, this is also how to add an app to a folder there.
 7. Long-press an empty spot for widgets, wallpaper and settings. The launcher's own icon in the drawer also opens the settings. Long-press a widget and let go to resize it.
 
 To switch back, change the default home app in Android's settings.
@@ -84,6 +85,7 @@ adb shell am start-user -w <id from the last command>
 Under `app/src/main/java/com/faidworks/launcher/`:
 
 - `apps/`: lists, searches and launches installed apps
+- `drawer/`: folders in the app drawer
 - `widgets/`: finds, binds and hosts widgets
 - `notifications/`: finds out which apps have notifications
 - `gestures/`: gesture actions and the lock screen service

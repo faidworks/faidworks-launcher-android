@@ -113,4 +113,9 @@
     <string name="private_unlock">Unlock</string>
     <string name="private_unlock_found">Unlock Private Space</string>
     <string name="private_lock">Lock</string>
+    <string name="add_to_folder">Add to folder</string>
+    <string name="remove_from_folder">Remove from folder</string>
+    <string name="new_folder">New folder</string>
+    <string name="create">Create</string>
+    <string name="delete_folder">Delete folder, keep apps</string>
 </resources>

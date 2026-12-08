@@ -80,6 +80,11 @@ fun AppMenu(
             Entry(stringResource(R.string.remove)) { viewModel.removeItem(menu.item) }
         } else if (menu.app != null && !isPrivate) {
             Entry(stringResource(R.string.add_to_home)) { viewModel.addToHome(menu.app) }
+            if (viewModel.isInDrawerFolder(menu.app)) {
+                Entry(stringResource(R.string.remove_from_folder)) { viewModel.removeFromDrawerFolder(menu.app) }
+            } else {
+                Entry(stringResource(R.string.add_to_folder)) { viewModel.addingToFolder = menu.app }
+            }
         }
         if (menu.app != null) {
             if (isPrivate) {

@@ -1,5 +1,7 @@
 package com.faidworks.launcher.backup
 
+import com.faidworks.launcher.drawer.parseDrawerFolders
+import com.faidworks.launcher.drawer.toJson
 import com.faidworks.launcher.gestures.GestureAction
 import com.faidworks.launcher.layout.Container
 import com.faidworks.launcher.layout.GridSpec
@@ -45,6 +47,7 @@ fun Backup.toJson(): String {
         .putOpt("dockSpacing", settings.dockSpacing)
         .putOpt("drawerSpacing", settings.drawerSpacing)
         .put("hiddenApps", JSONArray(settings.hiddenApps.sorted()))
+        .put("drawerFolders", settings.drawerFolders.toJson())
     val itemsJson = JSONArray()
     items.forEach {
         itemsJson.put(
@@ -106,6 +109,7 @@ private fun parseSettings(json: JSONObject): LauncherSettings {
             GestureAction.named(gestures.optString(gesture.name)) ?: fallback
         },
         hiddenApps = List(hidden.length()) { hidden.getString(it) }.toSet(),
+        drawerFolders = json.optJSONArray("drawerFolders")?.let(::parseDrawerFolders).orEmpty(),
         workTab = json.optBoolean("workTab", default.workTab),
         homeSearch = json.optBoolean("homeSearch", default.homeSearch),
         drawerSearch = json.optBoolean("drawerSearch", default.drawerSearch),

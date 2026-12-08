@@ -1,5 +1,6 @@
 package com.faidworks.launcher.backup
 
+import com.faidworks.launcher.drawer.DrawerFolder
 import com.faidworks.launcher.gestures.Gesture
 import com.faidworks.launcher.gestures.GestureAction
 import com.faidworks.launcher.layout.Container
@@ -27,6 +28,7 @@ class BackupTest {
             Gesture.DOUBLE_TAP to GestureAction.LOCK_SCREEN,
         ),
         hiddenApps = setOf("a/b#0", "c/d#10"),
+        drawerFolders = listOf(DrawerFolder(2, "Games", setOf("e/f#0", "g/h#10")), DrawerFolder(1, "", setOf("i/j#0"))),
         workTab = false,
         homeSearch = false,
         drawerSearch = false,
