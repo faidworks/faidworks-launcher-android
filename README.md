@@ -2,8 +2,6 @@
 
 A home screen replacement for Android, built with Kotlin and Jetpack Compose. No ads, no trackers, no internet permission.
 
-Early development: usable, but many features are still missing.
-
 ## Features
 
 - App drawer that updates as apps are installed, removed or changed
@@ -24,10 +22,6 @@ Early development: usable, but many features are still missing.
 - Layout stored locally on the device
 - Work profile support, with an optional separate drawer tab that can also turn the profile on and off
 - Private Space support (Android 15 and later): a drawer tab that locks and unlocks it
-
-## Planned
-
-- [ ] Custom tabs in the app drawer
 
 ## Permissions
 
