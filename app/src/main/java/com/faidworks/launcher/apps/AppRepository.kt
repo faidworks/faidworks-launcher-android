@@ -8,6 +8,8 @@ import android.content.IntentFilter
 import android.content.pm.ApplicationInfo
 import android.content.pm.LauncherApps
 import android.content.pm.PackageManager
+import android.content.pm.ShortcutInfo
+import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.os.UserHandle
@@ -31,6 +33,9 @@ import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
+
+/** An action that an app offers from its icon, such as opening a new tab. */
+class AppShortcut(val info: ShortcutInfo, val label: String, val icon: ImageBitmap?)
 
 /** Reads and launches apps across the personal and work profiles. */
 class AppRepository(private val context: Context) {
@@ -163,14 +168,83 @@ class AppRepository(private val context: Context) {
     /** Returns false if the app could not be started. */
     fun launch(app: AppEntry): Boolean {
         val user = userManager.getUserForSerialNumber(app.userSerial) ?: return false
-        return try {
+        return attempt("launch ${app.key}") {
             launcherApps.startMainActivity(app.component, user, null, null)
-            true
-        } catch (e: RuntimeException) {
-            // ActivityNotFoundException, or SecurityException for a non-exported activity.
-            Log.w(TAG, "Cannot launch ${app.key}", e)
+        }
+    }
+
+    /** The app's own shortcuts, in its order. Android only gives them to the default launcher. */
+    suspend fun shortcuts(app: AppEntry, iconPx: Int): List<AppShortcut> =
+        withContext(Dispatchers.IO) {
+            val user = userManager.getUserForSerialNumber(app.userSerial)
+                ?: return@withContext emptyList()
+            val query = LauncherApps.ShortcutQuery()
+                .setActivity(app.component)
+                .setPackage(app.packageName)
+                .setQueryFlags(
+                    LauncherApps.ShortcutQuery.FLAG_MATCH_MANIFEST or
+                        LauncherApps.ShortcutQuery.FLAG_MATCH_DYNAMIC,
+                )
+            try {
+                if (!launcherApps.hasShortcutHostPermission()) return@withContext emptyList()
+                launcherApps.getShortcuts(query, user).orEmpty()
+                    .filter { it.isEnabled }
+                    .sortedWith(compareBy({ !it.isDeclaredInManifest }, { it.rank }))
+                    .take(MAX_SHORTCUTS)
+                    .map {
+                        val icon = launcherApps.getShortcutIconDrawable(it, 0)
+                        AppShortcut(
+                            info = it,
+                            label = (it.shortLabel ?: it.longLabel ?: "").toString(),
+                            icon = icon?.toBitmap(iconPx, iconPx)?.asImageBitmap(),
+                        )
+                    }
+            } catch (e: SecurityException) {
+                Log.w(TAG, "Cannot read shortcuts of ${app.key}", e)
+                emptyList()
+            } catch (e: IllegalStateException) {
+                // The profile is locked.
+                Log.w(TAG, "Cannot read shortcuts of ${app.key}", e)
+                emptyList()
+            }
+        }
+
+    /** Returns false if the shortcut could not be started. */
+    fun launch(shortcut: AppShortcut): Boolean = attempt("launch shortcut ${shortcut.info.id}") {
+        launcherApps.startShortcut(shortcut.info, null, null)
+    }
+
+    /** Returns false if the system has no such page. */
+    fun openAppInfo(app: AppEntry): Boolean {
+        val user = userManager.getUserForSerialNumber(app.userSerial) ?: return false
+        return attempt("open info of ${app.key}") {
+            launcherApps.startAppDetailsActivity(app.component, user, null, null)
+        }
+    }
+
+    /** Apps that came with the device cannot be uninstalled. */
+    fun canUninstall(app: AppEntry): Boolean {
+        val user = userManager.getUserForSerialNumber(app.userSerial) ?: return false
+        return try {
+            val info = launcherApps.getApplicationInfo(app.packageName, 0, user)
+            info != null && info.flags and ApplicationInfo.FLAG_SYSTEM == 0
+        } catch (_: PackageManager.NameNotFoundException) {
             false
         }
+    }
+
+    /** Opens the system's prompt, where the user confirms or cancels. */
+    fun uninstallIntent(app: AppEntry): Intent =
+        Intent(Intent.ACTION_DELETE, Uri.fromParts("package", app.packageName, null))
+            .putExtra(Intent.EXTRA_USER, userManager.getUserForSerialNumber(app.userSerial))
+
+    private fun attempt(what: String, action: () -> Unit): Boolean = try {
+        action()
+        true
+    } catch (e: RuntimeException) {
+        // ActivityNotFoundException, SecurityException, or IllegalStateException if locked.
+        Log.w(TAG, "Cannot $what", e)
+        false
     }
 
     /**
@@ -199,6 +273,7 @@ class AppRepository(private val context: Context) {
 
     private companion object {
         const val TAG = "AppRepository"
+        const val MAX_SHORTCUTS = 5
         const val ICON_CACHE_KB = 32 * 1024
     }
 }

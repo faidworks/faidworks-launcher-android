@@ -11,6 +11,7 @@ Early development: usable, but many features are still missing.
 - Home screen pages and a dock, arranged by drag and drop
 - Widgets that can be moved and resized
 - Folders
+- App shortcuts, app info and uninstall from the menu of each icon
 - Icon packs, adjustable grid and icon size
 - Gestures: swipe up, swipe down and double tap
 - Hidden apps
@@ -27,6 +28,7 @@ Early development: usable, but many features are still missing.
 ## Permissions
 
 - **Expand status bar**: opens the notification shade by gesture.
+- **Request to uninstall apps**: opens Android's own uninstall prompt, which you still have to confirm.
 - **Accessibility service** (optional, off by default): Android requires it to lock the screen by gesture. It does not read the screen.
 
 ## Using it
@@ -36,7 +38,8 @@ Early development: usable, but many features are still missing.
 3. Long-press an app in the drawer and drag it to the home screen or dock.
 4. Drag an icon to move it, to the screen edge to change page, or to **Remove** at the top.
 5. Drop an app on the middle of another to make a folder. Drop it nearer the edge to swap the two.
-6. Long-press an empty spot for widgets, wallpaper and settings. Long-press a widget and let go to resize it.
+6. Long-press an icon and let go for its shortcuts and other actions.
+7. Long-press an empty spot for widgets, wallpaper and settings. Long-press a widget and let go to resize it.
 
 To switch back, change the default home app in Android's settings.
 

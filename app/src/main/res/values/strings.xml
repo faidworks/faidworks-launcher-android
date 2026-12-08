@@ -66,4 +66,6 @@
         <item quantity="other">Backup restored without %1$d widgets or apps that are not available</item>
     </plurals>
     <string name="restore_failed">This file is not a valid backup</string>
+    <string name="app_info">App info</string>
+    <string name="uninstall">Uninstall</string>
 </resources>

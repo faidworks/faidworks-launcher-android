@@ -36,6 +36,7 @@ import com.faidworks.launcher.layout.putInFolder
 import com.faidworks.launcher.layout.resize
 import com.faidworks.launcher.layout.tidyFolders
 import com.faidworks.launcher.settings.LauncherSettings
+import com.faidworks.launcher.ui.AppMenuState
 import com.faidworks.launcher.ui.DragState
 import com.faidworks.launcher.ui.Dragged
 import com.faidworks.launcher.ui.DropTarget
@@ -105,6 +106,9 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     /** The widget that shows resize handles, if any. */
     val resizing: HomeItem? get() = resizingId?.let { id -> layout?.find { it.id == id } }
 
+    var appMenu by mutableStateOf<AppMenuState?>(null)
+        private set
+
     /** Whether to explain the access that the lock screen gesture needs. */
     var askForLockAccess by mutableStateOf(false)
 
@@ -152,6 +156,29 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         menuPosition = null
     }
 
+    /** Opens the menu of an icon that was long-pressed, or the resize handles of a widget. */
+    fun onHold(held: Dragged, shortcutIconPx: Int) {
+        if (held.source?.isWidget == true) {
+            startResizing(held.source)
+            return
+        }
+        val position = drag.pointer
+        val heldOn = screen
+        viewModelScope.launch {
+            val app = held.app
+            val shortcuts = app?.let { repository.shortcuts(it, shortcutIconPx) }.orEmpty()
+            val canUninstall = app != null && repository.canUninstall(app)
+            // Loading is quick, but the user may have moved on.
+            if (screen == heldOn && drag.dragged == null) {
+                appMenu = AppMenuState(app, held.source, shortcuts, canUninstall, position)
+            }
+        }
+    }
+
+    fun closeAppMenu() {
+        appMenu = null
+    }
+
     /** Opens the widget picker, to add a widget to the page that the menu was opened on. */
     fun openWidgets() = show(Screen.WIDGETS)
 
@@ -174,6 +201,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     private fun show(next: Screen) {
         stopResizing()
         closeMenu()
+        closeAppMenu()
         openFolderId = null
         if (screen == Screen.SETTINGS && editedGrid != grid) {
             changeSettings(settings.copy(grid = editedGrid))
@@ -255,7 +283,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     fun onHomePressed() {
         drag.end()
         val nothingOpen = screen == Screen.HOME && resizing == null && openFolder == null &&
-            menuPosition == null
+            menuPosition == null && appMenu == null
         if (nothingOpen) requestedPage = 0
         showHome()
     }

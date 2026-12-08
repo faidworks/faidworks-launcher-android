@@ -10,6 +10,7 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
@@ -19,13 +20,16 @@ import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.round
 import com.faidworks.launcher.LauncherViewModel
 import com.faidworks.launcher.R
 import com.faidworks.launcher.Screen
 import com.faidworks.launcher.apps.AppEntry
+import com.faidworks.launcher.apps.AppShortcut
 import com.faidworks.launcher.gestures.Gesture
 import com.faidworks.launcher.layout.pageCount
 
@@ -37,6 +41,9 @@ fun LauncherScreen(
     isDefault: Boolean,
     onSetDefault: () -> Unit,
     onLaunch: (AppEntry) -> Unit,
+    onShortcut: (AppShortcut) -> Unit,
+    onAppInfo: (AppEntry) -> Unit,
+    onUninstall: (AppEntry) -> Unit,
     onAddWidget: (AppWidgetProviderInfo) -> Unit,
     onGesture: (Gesture) -> Unit,
     onBackUp: () -> Unit,
@@ -44,6 +51,7 @@ fun LauncherScreen(
 ) {
     val context = LocalContext.current
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val shortcutIconPx = with(LocalDensity.current) { 24.dp.roundToPx() }
     val drag = viewModel.drag
     val widgetViews = remember(context, viewModel) { WidgetViews(context, viewModel.widgets) }
     LaunchedEffect(viewModel.layout) {
@@ -91,7 +99,7 @@ fun LauncherScreen(
                 .trackDrag(
                     onStart = { viewModel.showHome() },
                     onDrop = ::drop,
-                    onHold = { it.source?.let(viewModel::startResizing) },
+                    onHold = { viewModel.onHold(it, shortcutIconPx) },
                 )
         },
     ) {
@@ -147,6 +155,11 @@ fun LauncherScreen(
         }
         if (viewModel.askForLockAccess) LockAccessDialog(onClose = { viewModel.askForLockAccess = false })
         viewModel.openFolder?.let { FolderPopup(viewModel, it, onLaunch) }
+        viewModel.appMenu?.let {
+            Box(Modifier.align(AbsoluteAlignment.TopLeft).absoluteOffset { it.position.round() }) {
+                AppMenu(viewModel, it, onShortcut, onAppInfo, onUninstall)
+            }
+        }
         drag.dragged?.let { DraggedItem(viewModel, it, Modifier.align(AbsoluteAlignment.TopLeft)) }
     }
 }

@@ -4,6 +4,9 @@
     <!-- Opens the notification shade by gesture. -->
     <uses-permission android:name="android.permission.EXPAND_STATUS_BAR" />
 
+    <!-- Opens the system's uninstall prompt from the menu of an app. -->
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
+
     <!-- Makes launchable apps visible without QUERY_ALL_PACKAGES. -->
     <queries>
         <intent>

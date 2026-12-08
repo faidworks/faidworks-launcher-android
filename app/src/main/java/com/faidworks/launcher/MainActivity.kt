@@ -76,6 +76,13 @@ class MainActivity : ComponentActivity() {
                     isDefault = isDefault,
                     onSetDefault = { requestHome.launch(requestHomeIntent(this)) },
                     onLaunch = ::launchApp,
+                    onShortcut = {
+                        if (!viewModel.repository.launch(it)) {
+                            toast(getString(R.string.launch_failed, it.label))
+                        }
+                    },
+                    onAppInfo = { viewModel.repository.openAppInfo(it) },
+                    onUninstall = { startActivity(viewModel.repository.uninstallIntent(it)) },
                     onAddWidget = ::addWidget,
                     onGesture = ::onGesture,
                     onBackUp = { createBackup.launch(BACKUP_NAME) },
