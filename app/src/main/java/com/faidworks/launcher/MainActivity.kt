@@ -3,8 +3,10 @@ package com.faidworks.launcher
 import android.appwidget.AppWidgetProviderInfo
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.IntentSender
 import android.graphics.Color
 import android.os.Bundle
+import android.util.Log
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -24,6 +26,7 @@ import com.faidworks.launcher.gestures.StatusBar
 import com.faidworks.launcher.notifications.NotificationDotService
 import com.faidworks.launcher.ui.LauncherScreen
 import com.faidworks.launcher.ui.LauncherTheme
+import com.faidworks.launcher.widgets.backgroundStartOptions
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -82,6 +85,7 @@ class MainActivity : ComponentActivity() {
                     onUninstall = { startActivity(viewModel.repository.uninstallIntent(it)) },
                     onAddWidget = ::addWidget,
                     onGesture = ::onGesture,
+                    onPrivateSettings = ::openPrivateSpaceSettings,
                     onBackUp = { createBackup.launch(BACKUP_NAME) },
                     onRestore = { openBackup.launch(arrayOf("*/*")) },
                 )
@@ -92,6 +96,7 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         viewModel.widgets.startListening()
+        viewModel.onStart()
     }
 
     override fun onResume() {
@@ -103,18 +108,20 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        // Otherwise the user is returning from another app, which needs nothing more.
-        if (!inFront) return
-        if (intent.hasCategory(Intent.CATEGORY_LAUNCHER)) viewModel.openSettings() else viewModel.onHomePressed()
+        when {
+            // Returning from another app.
+            !inFront -> viewModel.showHome()
+            intent.hasCategory(Intent.CATEGORY_LAUNCHER) -> viewModel.openSettings()
+            else -> viewModel.onHomePressed()
+        }
     }
 
     override fun onStop() {
         super.onStop()
         inFront = false
-        viewModel.drag.end()
         viewModel.widgets.stopListening()
-        // Come back to the home screen, but keep the drawer open across a rotation.
-        if (!isChangingConfigurations) viewModel.showHome()
+        // Keeps the drawer open across a rotation.
+        if (isChangingConfigurations) viewModel.drag.end() else viewModel.onStop()
     }
 
     private fun launchApp(app: AppEntry) {
@@ -124,6 +131,18 @@ class MainActivity : ComponentActivity() {
             return
         }
         if (!viewModel.repository.launch(app)) toast(getString(R.string.launch_failed, app.label))
+    }
+
+    private fun openPrivateSpaceSettings() {
+        val opened = try {
+            viewModel.repository.privateSpaceSettings()?.let {
+                startIntentSender(it, null, 0, 0, 0, backgroundStartOptions())
+            } != null
+        } catch (e: IntentSender.SendIntentException) {
+            Log.w(TAG, "Cannot open Private Space settings", e)
+            false
+        }
+        if (!opened) toast(getString(R.string.action_failed))
     }
 
     private fun onGesture(gesture: Gesture) {
@@ -187,6 +206,7 @@ class MainActivity : ComponentActivity() {
     private fun toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
 
     private companion object {
+        const val TAG = "MainActivity"
         const val REQUEST_WIDGET_SETUP = 1
         const val BACKUP_NAME = "faidworks-launcher-backup.json"
     }

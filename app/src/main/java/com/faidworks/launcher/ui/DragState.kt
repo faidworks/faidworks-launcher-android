@@ -12,6 +12,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import com.faidworks.launcher.apps.AppEntry
+import com.faidworks.launcher.apps.Profile
 import com.faidworks.launcher.layout.Container
 import com.faidworks.launcher.layout.GridSpec
 import com.faidworks.launcher.layout.HomeItem
@@ -26,7 +27,10 @@ class Dragged(
     val source: HomeItem?,
     val picture: ImageBitmap? = null,
     val grabbedAt: Offset = Offset.Zero,
-)
+) {
+    /** An app of the Private Space has a menu, but cannot go on the home screen. */
+    val canMove: Boolean get() = app?.profile != Profile.PRIVATE
+}
 
 sealed interface DropTarget {
     /** [onIcon] is true over the middle of the cell, where an icon there would be. */
@@ -128,7 +132,7 @@ class DragState {
                 val item = held
                 if (item != null) {
                     event.changes.forEach { it.consume() }
-                    if (!moving && (pointer - start).getDistance() > viewConfiguration.touchSlop) {
+                    if (!moving && item.canMove && (pointer - start).getDistance() > viewConfiguration.touchSlop) {
                         moving = true
                         onStart(item)
                     }

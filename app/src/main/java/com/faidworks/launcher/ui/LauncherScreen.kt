@@ -48,6 +48,7 @@ fun LauncherScreen(
     onUninstall: (AppEntry) -> Unit,
     onAddWidget: (AppWidgetProviderInfo) -> Unit,
     onGesture: (Gesture) -> Unit,
+    onPrivateSettings: () -> Unit,
     onBackUp: () -> Unit,
     onRestore: () -> Unit,
 ) {
@@ -135,15 +136,16 @@ fun LauncherScreen(
                 // Also shown if the user asked to search, from the home screen or by gesture.
                 showSearch = viewModel.settings.drawerSearch || viewModel.focusSearch,
                 focusSearch = viewModel.focusSearch,
-                showTabs = viewModel.settings.workTab && viewModel.workProfileOn != null,
-                workProfileOn = viewModel.workProfileOn == true,
-                onWorkProfileChange = { on ->
+                profiles = viewModel.profiles,
+                separateWork = viewModel.settings.workTab,
+                onSwitchProfile = { profile, on ->
                     scope.launch {
-                        if (!viewModel.switchWorkProfile(on)) {
-                            Toast.makeText(context, R.string.work_profile_failed, Toast.LENGTH_LONG).show()
+                        if (!viewModel.switchProfile(profile, on)) {
+                            Toast.makeText(context, R.string.profile_failed, Toast.LENGTH_LONG).show()
                         }
                     }
                 },
+                onPrivateSettings = onPrivateSettings,
                 showHidden = viewModel.showHidden,
                 onShowHiddenChange = { viewModel.showHidden = it },
                 repository = viewModel.repository,

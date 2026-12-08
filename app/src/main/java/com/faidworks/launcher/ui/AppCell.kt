@@ -57,7 +57,7 @@ fun IconCell(
     label: String,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
-    actionLabel: String,
+    actionLabel: String?,
     onAction: () -> Unit,
     modifier: Modifier = Modifier,
     showLabel: Boolean = true,
@@ -75,7 +75,9 @@ fun IconCell(
             )
             .semantics {
                 if (!showLabel) contentDescription = label
-                customActions = listOf(CustomAccessibilityAction(actionLabel) { onAction(); true })
+                if (actionLabel != null) {
+                    customActions = listOf(CustomAccessibilityAction(actionLabel) { onAction(); true })
+                }
             }
             .padding(4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,

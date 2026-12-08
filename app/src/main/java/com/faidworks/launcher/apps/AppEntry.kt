@@ -16,7 +16,7 @@ data class AppEntry(
     val label: String,
     /** Changes when the package is updated, so stale icons are not reused. */
     val iconVersion: Int = 0,
-    val isWork: Boolean = false,
+    val profile: Profile = Profile.PERSONAL,
 ) {
     val key: String get() = appKey(packageName, className, userSerial)
     val packageKey: String = packageKey(packageName, userSerial)

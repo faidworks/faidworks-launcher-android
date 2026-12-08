@@ -20,6 +20,7 @@ import com.faidworks.launcher.LauncherViewModel
 import com.faidworks.launcher.R
 import com.faidworks.launcher.apps.AppEntry
 import com.faidworks.launcher.apps.AppShortcut
+import com.faidworks.launcher.apps.Profile
 import com.faidworks.launcher.layout.HomeItem
 
 /**
@@ -43,6 +44,7 @@ fun AppMenu(
     onUninstall: (AppEntry) -> Unit,
 ) {
     val context = LocalContext.current
+    val isPrivate = menu.app?.profile == Profile.PRIVATE
 
     @Composable
     fun Entry(label: String, action: () -> Unit) = DropdownMenuItem(
@@ -76,11 +78,13 @@ fun AppMenu(
         if (menu.shortcuts.isNotEmpty()) HorizontalDivider()
         if (menu.item != null) {
             Entry(stringResource(R.string.remove)) { viewModel.removeItem(menu.item) }
-        } else if (menu.app != null) {
+        } else if (menu.app != null && !isPrivate) {
             Entry(stringResource(R.string.add_to_home)) { viewModel.addToHome(menu.app) }
         }
         if (menu.app != null) {
-            if (viewModel.isHidden(menu.app)) {
+            if (isPrivate) {
+                // Locking the Private Space hides it. A list of hidden apps would give it away.
+            } else if (viewModel.isHidden(menu.app)) {
                 Entry(stringResource(R.string.unhide_app)) { viewModel.setHidden(menu.app, false) }
             } else {
                 val message = stringResource(R.string.app_hidden, menu.app.label)

@@ -196,12 +196,12 @@ private fun DrawerPage(viewModel: LauncherViewModel) {
         SwitchSetting(stringResource(R.string.show_search), settings.drawerSearch) {
             viewModel.changeSettings(settings.copy(drawerSearch = it))
         }
-        if (viewModel.workProfileOn != null) {
+        if (viewModel.profiles.workOn != null) {
             SwitchSetting(stringResource(R.string.work_tab), settings.workTab) {
                 viewModel.changeSettings(settings.copy(workTab = it))
             }
         }
-        val hiddenCount = viewModel.apps.orEmpty().count(viewModel::isHidden)
+        val hiddenCount = viewModel.ordinaryApps.count(viewModel::isHidden)
         ClickableSetting(stringResource(R.string.hidden_apps), hiddenCount.toString()) {
             viewModel.settingsPage = SettingsPage.HIDDEN_APPS
         }
@@ -291,7 +291,7 @@ private fun BackupPage(onBackUp: () -> Unit, onRestore: () -> Unit) {
 
 @Composable
 private fun HiddenAppsPage(viewModel: LauncherViewModel) {
-    val apps = viewModel.apps.orEmpty()
+    val apps = viewModel.ordinaryApps
     LazyColumn(
         modifier = Modifier.fillMaxSize().safeDrawingPadding(),
         contentPadding = PagePadding,

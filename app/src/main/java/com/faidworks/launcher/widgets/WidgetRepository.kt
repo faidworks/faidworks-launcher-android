@@ -21,6 +21,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.drawable.toBitmap
+import com.faidworks.launcher.apps.Profile
+import com.faidworks.launcher.apps.kindOf
 import com.faidworks.launcher.layout.GridSpec
 import com.faidworks.launcher.layout.Span
 import java.text.Collator
@@ -101,23 +103,13 @@ class WidgetRepository(private val context: Context) {
     /** Opens the widget's own setup screen. The result arrives in Activity.onActivityResult. */
     fun startSetup(activity: Activity, widgetId: Int, requestCode: Int): Boolean = try {
         host.startAppWidgetConfigureActivityForResult(
-            activity, widgetId, 0, requestCode, setupOptions(),
+            activity, widgetId, 0, requestCode, backgroundStartOptions(),
         )
         true
     } catch (e: RuntimeException) {
         // ActivityNotFoundException or SecurityException, from a faulty widget.
         Log.w(TAG, "Cannot set up widget $widgetId", e)
         false
-    }
-
-    /** From Android 14 on, the sender must explicitly let a pending intent open a screen. */
-    private fun setupOptions(): Bundle? {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return null
-        return ActivityOptions.makeBasic()
-            .setPendingIntentBackgroundActivityStartMode(
-                ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED,
-            )
-            .toBundle()
     }
 
     fun userSerial(info: AppWidgetProviderInfo): Long =
@@ -127,6 +119,8 @@ class WidgetRepository(private val context: Context) {
         val packageManager = context.packageManager
         val collator = Collator.getInstance()
         launcherApps.profiles
+            // On the home screen, these would also show while the Private Space is locked.
+            .filter { launcherApps.kindOf(it) != Profile.PRIVATE }
             .flatMap { manager.getInstalledProvidersForProfile(it) }
             .filter { info ->
                 info.widgetCategory and AppWidgetProviderInfo.WIDGET_CATEGORY_HOME_SCREEN != 0 &&
@@ -196,3 +190,13 @@ fun AppWidgetProviderInfo.smallestSpan(cell: Size, grid: GridSpec) = Span(
 
 internal fun cellsFor(size: Int, cell: Float, max: Int): Int =
     if (cell <= 0f) 1 else ceil(size / cell).toInt().coerceIn(1, max)
+
+/** From Android 14 on, the sender must explicitly let a pending intent open a screen. */
+internal fun backgroundStartOptions(): Bundle? {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) return null
+    return ActivityOptions.makeBasic()
+        .setPendingIntentBackgroundActivityStartMode(
+            ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED,
+        )
+        .toBundle()
+}

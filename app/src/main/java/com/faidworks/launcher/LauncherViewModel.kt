@@ -16,6 +16,10 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.faidworks.launcher.apps.AppEntry
 import com.faidworks.launcher.apps.IconPack
+import com.faidworks.launcher.apps.PrivateSpace
+import com.faidworks.launcher.apps.Profile
+import com.faidworks.launcher.apps.ProfileStates
+import com.faidworks.launcher.apps.allowedBy
 import com.faidworks.launcher.apps.searchApps
 import com.faidworks.launcher.backup.Backup
 import com.faidworks.launcher.backup.InvalidBackupException
@@ -83,9 +87,16 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         apps?.let { all -> searchApps(if (showHidden) all else all.filterNot(::isHidden), query) }
     }
 
-    /** Null if there is no work profile. */
-    var workProfileOn by mutableStateOf<Boolean?>(null)
+    /** The apps that can be on the home screen or hidden. Private ones must not leave traces. */
+    val ordinaryApps: List<AppEntry> by derivedStateOf {
+        apps.orEmpty().filter { it.profile != Profile.PRIVATE }
+    }
+
+    var profiles by mutableStateOf(ProfileStates())
         private set
+
+    /** Whether to stay on this screen while Android asks for the screen lock to open a profile. */
+    private var awaitingUnlock = false
 
     /** Whether the drawer includes hidden apps. Lasts until the drawer is opened again. */
     var showHidden by mutableStateOf(false)
@@ -165,8 +176,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             layout = loaded
             repository.apps.collect {
                 reloadIconPack()
-                workProfileOn = repository.isWorkProfileOn()
-                apps = it
+                showProfiles(repository.profileStates(), it)
                 removeUninstalled()
             }
         }
@@ -186,12 +196,40 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         if (settings.showHint && layout != null) changeSettings(settings.copy(showHint = false))
     }
 
+    private fun showProfiles(states: ProfileStates, loaded: List<AppEntry>?) {
+        if (states != profiles) awaitingUnlock = false
+        profiles = states
+        // The list may be older than the state, and locked apps must not show even for a moment.
+        apps = loaded?.allowedBy(states.privateSpace)
+        val menuApp = appMenu?.app
+        if (menuApp?.profile == Profile.PRIVATE && states.privateSpace != PrivateSpace.UNLOCKED) closeAppMenu()
+    }
+
     /** Returns false if Android does not allow it. */
-    suspend fun switchWorkProfile(on: Boolean): Boolean {
-        val allowed = repository.setWorkProfileOn(on)
+    suspend fun switchProfile(profile: Profile, on: Boolean): Boolean {
+        awaitingUnlock = on
+        val allowed = repository.switchProfile(profile, on)
+        if (!allowed) awaitingUnlock = false
         // If Android asks for the screen lock first, the change arrives with the app list later.
-        workProfileOn = repository.isWorkProfileOn()
+        showProfiles(repository.profileStates(), apps)
         return allowed
+    }
+
+    /** Catches changes that were missed, such as becoming the default launcher. */
+    fun onStart() {
+        viewModelScope.launch {
+            val states = repository.profileStates()
+            if (apps != null && states != profiles) {
+                showProfiles(states, apps)
+                repository.reload()
+            }
+        }
+    }
+
+    /** Comes back to the home screen later, unless the user only left to unlock a profile. */
+    fun onStop() {
+        drag.end()
+        if (awaitingUnlock) awaitingUnlock = false else showHome()
     }
 
     fun isHidden(app: AppEntry): Boolean = app.key in settings.hiddenApps
@@ -257,6 +295,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     fun showHome() = show(Screen.HOME)
 
     private fun show(next: Screen) {
+        awaitingUnlock = false
         stopResizing()
         closeMenu()
         closeAppMenu()
@@ -334,6 +373,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     /** A widget only works if it is still bound to this launcher, under the same id. */
     private fun isUsable(item: HomeItem): Boolean = when {
         item.isFolder -> true
+        repository.isPrivate(item.userSerial) -> false
         item.widgetId != null -> widgets.info(item.widgetId)?.provider ==
             ComponentName(item.packageName, item.className)
         else -> repository.isInstalled(item.packageName, item.userSerial)
@@ -361,6 +401,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     fun onPageShown() {
         requestedPage = null
     }
+
+    // Apps of the Private Space never get here: their cells offer neither this nor dragging.
 
     /** Returns false if there is no free cell on that page. */
     fun addToHome(app: AppEntry, at: Place): Boolean {

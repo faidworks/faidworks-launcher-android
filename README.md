@@ -20,16 +20,17 @@ Early development: usable, but many features are still missing.
 - Backup and restore to a file
 - Layout stored locally on the device
 - Work profile support, with an optional separate drawer tab that can also turn the profile on and off
+- Private Space support (Android 15 and later): a drawer tab that locks and unlocks it
 
 ## Planned
 
 - [ ] Folders and tabs in the app drawer
-- [ ] Private Space support
 
 ## Permissions
 
 - **Expand status bar**: opens the notification shade by gesture.
 - **Request to uninstall apps**: opens Android's own uninstall prompt, which you still have to confirm.
+- **Access hidden profiles**: shows the apps of your Private Space while it is unlocked. Android only allows this for the default launcher.
 - **Notification access** (optional, off by default): shows which apps have notifications. The launcher does not read, store or send their content.
 - **Notifications** (optional): only for the test notification in the settings.
 - **Accessibility service** (optional, off by default): Android requires it to lock the screen by gesture. It does not read the screen.
@@ -66,6 +67,16 @@ waydroid show-full-ui
 waydroid status               # shows the IP address
 adb connect <ip>:5555
 ./gradlew installDebug
+```
+
+### Testing Private Space
+
+Waydroid has no Private Space. It needs Android 15 or later, for example in the Android emulator. With the launcher set as the default home app there:
+
+```sh
+adb shell locksettings set-pin 1234
+adb shell pm create-user --profileOf 0 --user-type android.os.usertype.profile.PRIVATE Private
+adb shell am start-user -w <id from the last command>
 ```
 
 ## Project structure

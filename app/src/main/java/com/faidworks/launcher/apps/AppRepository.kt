@@ -5,8 +5,10 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.IntentSender
 import android.content.pm.ApplicationInfo
 import android.content.pm.LauncherApps
+import android.content.pm.LauncherUserInfo
 import android.content.pm.PackageManager
 import android.content.pm.ShortcutInfo
 import android.graphics.drawable.AdaptiveIconDrawable
@@ -16,7 +18,6 @@ import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
-import android.os.Process
 import android.os.UserHandle
 import android.os.UserManager
 import android.util.Log
@@ -34,16 +35,18 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.withContext
 
 /** An action that an app offers from its icon, such as opening a new tab. */
 class AppShortcut(val info: ShortcutInfo, val label: String, val icon: ImageBitmap?)
 
-/** Reads and launches apps across the personal and work profiles. */
+/** Reads and launches apps across all profiles. */
 class AppRepository(private val context: Context) {
     private val launcherApps = context.getSystemService(LauncherApps::class.java)
     private val userManager = context.getSystemService(UserManager::class.java)
@@ -60,8 +63,10 @@ class AppRepository(private val context: Context) {
             (value.width * value.height * 4 / 1024).coerceAtLeast(1)
     }
 
+    private val reloads = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
     /** Emits the sorted app list now and again whenever apps, profiles or the locale change. */
-    val apps: Flow<List<AppEntry>> = changes()
+    val apps: Flow<List<AppEntry>> = merge(changes(), reloads)
         .conflate()
         .map { loadApps() }
         .flowOn(Dispatchers.IO)
@@ -108,6 +113,12 @@ class AppRepository(private val context: Context) {
             addAction(Intent.ACTION_MANAGED_PROFILE_AVAILABLE)
             addAction(Intent.ACTION_MANAGED_PROFILE_UNAVAILABLE)
             addAction(Intent.ACTION_MANAGED_PROFILE_UNLOCKED)
+            // For the Private Space. Older versions of Android never send these.
+            addAction(Intent.ACTION_PROFILE_ADDED)
+            addAction(Intent.ACTION_PROFILE_REMOVED)
+            addAction(Intent.ACTION_PROFILE_AVAILABLE)
+            addAction(Intent.ACTION_PROFILE_UNAVAILABLE)
+            addAction(Intent.ACTION_PROFILE_ACCESSIBLE)
         }
 
         // Register before the first load so that no change is missed in between.
@@ -128,7 +139,8 @@ class AppRepository(private val context: Context) {
         return launcherApps.profiles
             .flatMap { user ->
                 val serial = userManager.getSerialNumberForUser(user)
-                val isWork = isWorkProfile(user)
+                val profile = launcherApps.kindOf(user)
+                if (profile == Profile.PRIVATE && userManager.isQuietModeEnabled(user)) return@flatMap emptyList()
                 val activities = try {
                     launcherApps.getActivityList(null, user)
                 } catch (e: SecurityException) {
@@ -143,39 +155,58 @@ class AppRepository(private val context: Context) {
                         userSerial = serial,
                         label = info.label.toString(),
                         iconVersion = iconVersions[info.componentName.packageName] ?: 0,
-                        isWork = isWork,
+                        profile = profile,
                     )
                 }
             }
-            // The launcher's own icon opens its settings, so a copy in the work profile is no use.
-            .filterNot { it.packageName == context.packageName && it.isWork }
+            // The launcher's own icon opens its settings, so copies in other profiles are no use.
+            .filterNot { it.packageName == context.packageName && it.profile != Profile.PERSONAL }
             .sortedWith { a, b ->
                 collator.compare(a.label, b.label).takeIf { it != 0 } ?: a.key.compareTo(b.key)
             }
     }
 
-    private fun workProfile(): UserHandle? = launcherApps.profiles.firstOrNull(::isWorkProfile)
+    private fun find(profile: Profile): UserHandle? =
+        launcherApps.profiles.firstOrNull { launcherApps.kindOf(it) == profile }
 
-    /** Whether the work profile is on, or null if there is none. Its apps cannot run while off. */
-    suspend fun isWorkProfileOn(): Boolean? = withContext(Dispatchers.IO) {
-        workProfile()?.let { !userManager.isQuietModeEnabled(it) }
+    suspend fun profileStates(): ProfileStates = withContext(Dispatchers.IO) {
+        ProfileStates(
+            workOn = find(Profile.WORK)?.let { !userManager.isQuietModeEnabled(it) },
+            privateSpace = find(Profile.PRIVATE)?.let {
+                when {
+                    !userManager.isQuietModeEnabled(it) -> PrivateSpace.UNLOCKED
+                    hidesWhenLocked(it) -> PrivateSpace.HIDDEN
+                    else -> PrivateSpace.LOCKED
+                }
+            },
+        )
     }
+
+    private fun hidesWhenLocked(privateUser: UserHandle): Boolean =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA &&
+            launcherApps.getLauncherUserInfo(privateUser)?.userConfig
+                ?.getBoolean(LauncherUserInfo.PRIVATE_SPACE_ENTRYPOINT_HIDDEN) == true
 
     /**
-     * Turns the work profile on or off, for which Android may first ask for the screen lock.
-     * Returns false if this is not allowed, as only the default launcher may do it.
+     * Turns the work profile on or off, or unlocks or locks the Private Space. Android may first
+     * ask for the screen lock. Returns false if this is not allowed, as only the default launcher
+     * may do it.
      */
-    suspend fun setWorkProfileOn(on: Boolean): Boolean = withContext(Dispatchers.IO) {
-        val user = workProfile() ?: return@withContext false
-        attempt("switch work profile") { userManager.requestQuietModeEnabled(!on, user) }
+    suspend fun switchProfile(profile: Profile, on: Boolean): Boolean = withContext(Dispatchers.IO) {
+        val user = find(profile) ?: return@withContext false
+        attempt("switch profile") { userManager.requestQuietModeEnabled(!on, user) }
     }
 
-    private fun isWorkProfile(user: UserHandle): Boolean {
-        if (user == Process.myUserHandle()) return false
-        // Before Android 15 there is no way to tell, but other kinds of profile were rare.
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) return true
-        return launcherApps.getLauncherUserInfo(user)?.userType ==
-            UserManager.USER_TYPE_PROFILE_MANAGED
+    /** Null if there is no such page. */
+    fun privateSpaceSettings(): IntentSender? =
+        if (HAS_PRIVATE_SPACE_SETTINGS) launcherApps.privateSpaceSettingsIntent else null
+
+    fun isPrivate(userSerial: Long): Boolean =
+        userManager.getUserForSerialNumber(userSerial)?.let(launcherApps::kindOf) == Profile.PRIVATE
+
+    /** Loads the app list again, for changes that Android does not announce. */
+    fun reload() {
+        reloads.tryEmit(Unit)
     }
 
     /** Loads icons ahead of time, so that they are ready when the user scrolls to them. */
@@ -344,6 +375,9 @@ class AppRepository(private val context: Context) {
     companion object {
         @get:ChecksSdkIntAtLeast(api = Build.VERSION_CODES.TIRAMISU)
         val SUPPORTS_THEMED_ICONS = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+
+        @get:ChecksSdkIntAtLeast(api = Build.VERSION_CODES.BAKLAVA)
+        val HAS_PRIVATE_SPACE_SETTINGS = Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA
 
         private const val TAG = "AppRepository"
         private const val MAX_SHORTCUTS = 5

@@ -76,7 +76,7 @@
     <string name="tab_options">Options</string>
     <string name="show_hidden">Show hidden</string>
     <string name="work_profile">Work profile</string>
-    <string name="work_profile_failed">Android only allows this for the default launcher</string>
+    <string name="profile_failed">Android only allows this for the default launcher</string>
     <string name="rows_on_screen">Rows on screen</string>
     <string name="automatic">Auto</string>
     <string name="icon_spacing">Icon spacing</string>
@@ -107,4 +107,10 @@
     <string name="test_text">The Faidworks Launcher icon has a dot until you dismiss this.</string>
     <string name="test_sent">Sent. Look for the dot on the Faidworks Launcher icon.</string>
     <string name="test_failed">Notifications or dots are turned off for Faidworks Launcher</string>
+    <string name="tab_private">Private</string>
+    <string name="private_space">Private Space</string>
+    <string name="private_locked">Private Space is locked</string>
+    <string name="private_unlock">Unlock</string>
+    <string name="private_unlock_found">Unlock Private Space</string>
+    <string name="private_lock">Lock</string>
 </resources>

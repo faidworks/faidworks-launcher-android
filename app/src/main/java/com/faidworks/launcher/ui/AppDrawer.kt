@@ -1,6 +1,7 @@
 package com.faidworks.launcher.ui
 
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -23,10 +24,13 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -55,6 +59,7 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
@@ -70,6 +75,12 @@ import androidx.compose.ui.unit.dp
 import com.faidworks.launcher.R
 import com.faidworks.launcher.apps.AppEntry
 import com.faidworks.launcher.apps.AppRepository
+import com.faidworks.launcher.apps.PrivateSpace
+import com.faidworks.launcher.apps.Profile
+import com.faidworks.launcher.apps.ProfileStates
+import com.faidworks.launcher.apps.drawerTabs
+import com.faidworks.launcher.apps.normalizeForSearch
+import com.faidworks.launcher.apps.onTab
 import com.faidworks.launcher.notifications.NotificationDotService
 import kotlinx.coroutines.launch
 
@@ -83,9 +94,10 @@ fun AppDrawer(
     onQueryChange: (String) -> Unit,
     showSearch: Boolean,
     focusSearch: Boolean,
-    showTabs: Boolean,
-    workProfileOn: Boolean,
-    onWorkProfileChange: (Boolean) -> Unit,
+    profiles: ProfileStates,
+    separateWork: Boolean,
+    onSwitchProfile: (Profile, Boolean) -> Unit,
+    onPrivateSettings: () -> Unit,
     showHidden: Boolean,
     onShowHiddenChange: (Boolean) -> Unit,
     repository: AppRepository,
@@ -102,12 +114,24 @@ fun AppDrawer(
     val focusRequester = remember { FocusRequester() }
     val gridState = rememberLazyGridState()
     val workGridState = rememberLazyGridState()
-    val pagerState = rememberPagerState { 2 }
+    val privateGridState = rememberLazyGridState()
+    val tabs = remember(profiles, separateWork) { drawerTabs(profiles, separateWork) }
+    val pagerState = rememberPagerState { tabs.size }
     val closeOnPull = rememberPullToClose(onClose)
+    val focusManager = LocalFocusManager.current
+    var goToPrivateTab by remember { mutableStateOf(false) }
 
     LaunchedEffect(focusSearch) { if (focusSearch) focusRequester.requestFocus() }
     // Item keys would otherwise keep the old position when better matches appear above it.
     LaunchedEffect(query) { gridState.scrollToItem(0) }
+
+    // Unlocking a hidden Private Space only adds its tab once the user has confirmed.
+    LaunchedEffect(tabs, goToPrivateTab) {
+        if (goToPrivateTab && Profile.PRIVATE in tabs) {
+            pagerState.scrollToPage(tabs.indexOf(Profile.PRIVATE))
+            goToPrivateTab = false
+        }
+    }
 
     val grid = @Composable { shown: List<AppEntry>, state: LazyGridState ->
         AppGrid(
@@ -150,28 +174,58 @@ fun AppDrawer(
                     ),
                 )
             }
-            if (apps != null && apps.isEmpty()) {
+            // A hidden Private Space only shows to someone who searches for it by its full name.
+            val foundPrivateSpace = profiles.privateSpace == PrivateSpace.HIDDEN &&
+                normalizeForSearch(query) == normalizeForSearch(stringResource(R.string.private_space))
+            if (foundPrivateSpace) {
+                TextButton(
+                    onClick = {
+                        focusManager.clearFocus()
+                        onQueryChange("")
+                        goToPrivateTab = true
+                        onSwitchProfile(Profile.PRIVATE, true)
+                    },
+                    modifier = Modifier.align(Alignment.CenterHorizontally).padding(16.dp),
+                ) {
+                    Text(stringResource(R.string.private_unlock_found))
+                }
+            } else if (apps != null && apps.isEmpty()) {
                 Text(
                     text = stringResource(R.string.no_results),
                     modifier = Modifier.fillMaxWidth().padding(32.dp),
                     textAlign = TextAlign.Center,
                 )
             }
-            // A search covers both profiles, so the tabs only show without one.
-            val (workApps, personalApps) =
-                remember(apps) { apps.orEmpty().partition { it.isWork } }
-            if (showTabs && query.isBlank()) {
-                DrawerTabs(pagerState, showHidden, onShowHiddenChange)
-                HorizontalPager(pagerState, Modifier.fillMaxSize()) { page ->
-                    if (page == 0) {
-                        grid(personalApps, gridState)
-                    } else {
-                        Column {
-                            WorkProfileSwitch(workProfileOn, onWorkProfileChange)
+            // A search covers all profiles, so the tabs only show without one.
+            if (tabs.size > 1 && query.isBlank()) {
+                val appsByTab = remember(apps, tabs) { tabs.associateWith { apps.orEmpty().onTab(it, tabs) } }
+                DrawerTabs(tabs, pagerState, showHidden, onShowHiddenChange)
+                HorizontalPager(pagerState, Modifier.fillMaxSize(), key = { tabs[it] }) { page ->
+                    val tab = tabs[page]
+                    val shown = appsByTab.getValue(tab)
+                    when (tab) {
+                        Profile.PERSONAL -> grid(shown, gridState)
+                        Profile.WORK -> Column {
+                            val on = profiles.workOn == true
+                            WorkProfileSwitch(on) { onSwitchProfile(Profile.WORK, it) }
                             // Dimmed while off. Android offers to turn it on if one is opened.
-                            Box(if (workProfileOn) Modifier else Modifier.alpha(0.4f)) {
-                                grid(workApps, workGridState)
+                            Box(if (on) Modifier else Modifier.alpha(0.4f)) {
+                                grid(shown, workGridState)
                             }
+                        }
+                        Profile.PRIVATE -> if (profiles.privateSpace == PrivateSpace.UNLOCKED) {
+                            Column {
+                                PrivateSpaceBar(
+                                    onSettings = onPrivateSettings,
+                                    onLock = { onSwitchProfile(Profile.PRIVATE, false) },
+                                )
+                                grid(shown, privateGridState)
+                            }
+                        } else {
+                            LockedPrivateSpace(
+                                onUnlock = { onSwitchProfile(Profile.PRIVATE, true) },
+                                modifier = Modifier.nestedScroll(closeOnPull),
+                            )
                         }
                     }
                 }
@@ -183,17 +237,53 @@ fun AppDrawer(
 }
 
 @Composable
+private fun PrivateSpaceBar(onSettings: () -> Unit, onLock: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(stringResource(R.string.private_space), Modifier.weight(1f))
+        if (AppRepository.HAS_PRIVATE_SPACE_SETTINGS) {
+            TextButton(onClick = onSettings) { Text(stringResource(R.string.settings)) }
+        }
+        TextButton(onClick = onLock) { Text(stringResource(R.string.private_lock)) }
+    }
+}
+
+@Composable
+private fun LockedPrivateSpace(onUnlock: () -> Unit, modifier: Modifier) {
+    Column(
+        // Scrollable, so that pulling down closes the drawer here too.
+        modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(32.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(stringResource(R.string.private_locked))
+        Button(onClick = onUnlock) { Text(stringResource(R.string.private_unlock)) }
+    }
+}
+
+@Composable
 private fun DrawerTabs(
+    tabs: List<Profile>,
     pagerState: PagerState,
     showHidden: Boolean,
     onShowHiddenChange: (Boolean) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
-    PrimaryTabRow(selectedTabIndex = pagerState.currentPage, containerColor = Color.Transparent) {
-        listOf(R.string.tab_personal, R.string.tab_work).forEachIndexed { page, label ->
+    // The pager only notices later if there are fewer tabs than before.
+    val selected = pagerState.currentPage.coerceAtMost(tabs.lastIndex)
+    PrimaryTabRow(selectedTabIndex = selected, containerColor = Color.Transparent) {
+        tabs.forEachIndexed { page, tab ->
             DrawerTab(
-                label = stringResource(label),
-                selected = pagerState.currentPage == page,
+                label = stringResource(
+                    when (tab) {
+                        Profile.PERSONAL -> R.string.tab_personal
+                        Profile.WORK -> R.string.tab_work
+                        Profile.PRIVATE -> R.string.tab_private
+                    },
+                ),
+                selected = page == selected,
                 onClick = { scope.launch { pagerState.animateScrollToPage(page) } },
                 showHidden = showHidden,
                 onShowHiddenChange = onShowHiddenChange,
@@ -335,7 +425,7 @@ private fun AppGrid(
                     label = app.label,
                     onClick = { onLaunch(app) },
                     onLongClick = { onLongPress(app) },
-                    actionLabel = addToHome,
+                    actionLabel = addToHome.takeIf { app.profile != Profile.PRIVATE },
                     onAction = { onAddToHome(app) },
                     modifier = cellModifier,
                     showLabel = showLabels,
