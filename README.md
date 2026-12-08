@@ -59,7 +59,14 @@ Requires JDK 17 and the Android SDK (platform 36). The app runs on Android 9 (AP
 ./gradlew lintDebug           # lint
 ```
 
-Debug builds use the ID `com.faidworks.launcher.debug`, so they install next to a release build. Debug builds also scroll noticeably slower. For daily use, run `./gradlew installDaily`: it is optimized like a release, but replaces the debug build and keeps its layout. `./gradlew assembleRelease` produces an unsigned APK.
+Debug builds use the ID `com.faidworks.launcher.debug`, so they install next to a release build. Debug builds also scroll noticeably slower. For daily use, run `./gradlew installDaily`: it is optimized like a release, but replaces the debug build and keeps its layout. `./gradlew assembleRelease` produces the release APK. It is unsigned unless there is a `keystore.properties` in the project folder, which git ignores:
+
+```properties
+storeFile=/path/to/release.jks
+storePassword=...
+keyAlias=...
+keyPassword=...
+```
 
 ### Testing with Waydroid
 
