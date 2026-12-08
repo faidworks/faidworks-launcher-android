@@ -48,6 +48,8 @@ data class LauncherSettings(
     val haptics: Set<HapticEvent> = HapticEvent.Default,
     /** Keys of apps to leave out of the drawer. */
     val hiddenApps: Set<String> = emptySet(),
+    /** Whether a search also finds hidden apps. */
+    val searchHidden: Boolean = false,
     val drawerFolders: List<DrawerFolder> = emptyList(),
     /** Whether folders come before the apps in the drawer instead of after them. */
     val foldersFirst: Boolean = true,
@@ -150,6 +152,7 @@ class SettingsRepository(private val context: Context) {
             settings.gestures.forEach { (gesture, action) -> it[gesture.key] = action.name }
             it[HAPTICS] = settings.haptics.mapTo(HashSet()) { event -> event.name }
             it[HIDDEN_APPS] = settings.hiddenApps
+            it[SEARCH_HIDDEN] = settings.searchHidden
             it[DRAWER_FOLDERS] = settings.drawerFolders.toJson().toString()
             it[FOLDERS_FIRST] = settings.foldersFirst
             it[WORK_TAB] = settings.workTab
@@ -190,6 +193,7 @@ class SettingsRepository(private val context: Context) {
             },
             haptics = this[HAPTICS]?.let(HapticEvent::named) ?: default.haptics,
             hiddenApps = this[HIDDEN_APPS].orEmpty(),
+            searchHidden = this[SEARCH_HIDDEN] ?: default.searchHidden,
             drawerFolders = this[DRAWER_FOLDERS]?.let(::readFolders).orEmpty(),
             foldersFirst = this[FOLDERS_FIRST] ?: default.foldersFirst,
             workTab = this[WORK_TAB] ?: default.workTab,
@@ -226,6 +230,7 @@ class SettingsRepository(private val context: Context) {
         val THEMED_ICONS = booleanPreferencesKey("themed_icons")
         val HAPTICS = stringSetPreferencesKey("haptics")
         val HIDDEN_APPS = stringSetPreferencesKey("hidden_apps")
+        val SEARCH_HIDDEN = booleanPreferencesKey("search_hidden")
         val DRAWER_FOLDERS = stringPreferencesKey("drawer_folders")
         val FOLDERS_FIRST = booleanPreferencesKey("folders_first")
         val WORK_TAB = booleanPreferencesKey("work_tab")

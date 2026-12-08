@@ -39,6 +39,7 @@ fun Backup.toJson(): String {
         .putOpt("iconPack", settings.iconPack)
         .put("themedIcons", settings.themedIcons)
         .put("gestures", gestures)
+        .put("searchHidden", settings.searchHidden)
         .put("foldersFirst", settings.foldersFirst)
         .put("workTab", settings.workTab)
         .put("homeSearch", settings.homeSearch)
@@ -116,6 +117,7 @@ private fun parseSettings(json: JSONObject): LauncherSettings {
         haptics = haptics?.let { names -> HapticEvent.named(List(names.length()) { names.getString(it) }) }
             ?: default.haptics,
         hiddenApps = List(hidden.length()) { hidden.getString(it) }.toSet(),
+        searchHidden = json.optBoolean("searchHidden", default.searchHidden),
         drawerFolders = json.optJSONArray("drawerFolders")?.let(::parseDrawerFolders).orEmpty(),
         foldersFirst = json.optBoolean("foldersFirst", default.foldersFirst),
         workTab = json.optBoolean("workTab", default.workTab),

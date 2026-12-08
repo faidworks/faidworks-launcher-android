@@ -94,7 +94,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     var query by mutableStateOf("")
     val results: List<AppEntry>? by derivedStateOf {
-        apps?.let { all -> searchApps(if (showHidden) all else all.filterNot(::isHidden), query) }
+        val withHidden = showHidden || settings.searchHidden && query.isNotBlank()
+        apps?.let { all -> searchApps(if (withHidden) all else all.filterNot(::isHidden), query) }
     }
 
     /** The apps that can be on the home screen or hidden. Private ones must not leave traces. */
@@ -263,7 +264,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     fun isHidden(app: AppEntry): Boolean = app.key in settings.hiddenApps
 
-    /** Hidden apps are left out of the drawer and search, but keep their home screen icons. */
+    /** Hidden apps are left out of the drawer and normally of search, but keep their home screen icons. */
     fun setHidden(app: AppEntry, hidden: Boolean) {
         val keys = settings.hiddenApps
         changeSettings(settings.copy(hiddenApps = if (hidden) keys + app.key else keys - app.key))

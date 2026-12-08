@@ -222,6 +222,13 @@ private fun DrawerPage(viewModel: LauncherViewModel) {
         ClickableSetting(stringResource(R.string.hidden_apps), hiddenCount.toString()) {
             viewModel.settingsPage = SettingsPage.HIDDEN_APPS
         }
+        SwitchSetting(
+            stringResource(R.string.search_hidden),
+            settings.searchHidden,
+            note = stringResource(R.string.search_hidden_note),
+        ) {
+            viewModel.changeSettings(settings.copy(searchHidden = it))
+        }
     }
 }
 
@@ -337,7 +344,9 @@ private fun HiddenAppsPage(viewModel: LauncherViewModel) {
         item {
             PageTitle(SettingsPage.HIDDEN_APPS, viewModel::onBack)
             Text(
-                text = stringResource(R.string.hidden_apps_note),
+                text = stringResource(
+                    if (viewModel.settings.searchHidden) R.string.hidden_apps_note_search else R.string.hidden_apps_note,
+                ),
                 modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 16.dp),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyMedium,

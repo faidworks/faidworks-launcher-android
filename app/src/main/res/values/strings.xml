@@ -51,6 +51,9 @@
     <string name="open_settings">Open settings</string>
     <string name="hidden_apps">Hidden apps</string>
     <string name="hidden_apps_note">Hidden apps do not show in the drawer or in search. They stay installed, and icons on the home screen still work.</string>
+    <string name="hidden_apps_note_search">Hidden apps do not show in the drawer, but search still finds them. They stay installed, and icons on the home screen still work.</string>
+    <string name="search_hidden">Search hidden apps</string>
+    <string name="search_hidden_note">Hidden apps stay out of the drawer, but show in search results.</string>
     <string name="settings_backup">Backup</string>
     <string name="back_up">Back up to file</string>
     <string name="restore">Restore from file</string>
