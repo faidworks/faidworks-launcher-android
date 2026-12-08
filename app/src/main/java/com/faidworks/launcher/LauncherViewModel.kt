@@ -79,7 +79,12 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
      * The grid size as edited in the settings. It takes effect on leaving them, so that passing
      * through a smaller size on the way does not rearrange the home screen.
      */
-    var editedGrid by mutableStateOf(GridSpec())
+    var editedGrid: GridSpec
+        get() = gridEdit ?: grid
+        set(value) {
+            gridEdit = value
+        }
+    private var gridEdit by mutableStateOf<GridSpec?>(null)
 
     /** Null until loaded. From then on this is the truth and the database follows it. */
     var layout by mutableStateOf<List<HomeItem>?>(null)
@@ -182,10 +187,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     /** Opens the widget picker, to add a widget to the page that the menu was opened on. */
     fun openWidgets() = show(Screen.WIDGETS)
 
-    fun openSettings() {
-        editedGrid = grid
-        show(Screen.SETTINGS)
-    }
+    fun openSettings() = show(Screen.SETTINGS)
 
     fun openFolder(folder: HomeItem) {
         openFolderId = folder.id
@@ -203,10 +205,11 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         closeMenu()
         closeAppMenu()
         openFolderId = null
-        if (screen == Screen.SETTINGS && editedGrid != grid) {
+        if (editedGrid != grid) {
             changeSettings(settings.copy(grid = editedGrid))
             layout?.let { update(it.fitTo(grid)) }
         }
+        gridEdit = null
         screen = next
     }
 

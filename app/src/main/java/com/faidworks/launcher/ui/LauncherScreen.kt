@@ -62,6 +62,11 @@ fun LauncherScreen(
         viewModel.layout.orEmpty().pageCount() + if (drag.dragged != null) 1 else 0
     }
 
+    val iconPx = with(LocalDensity.current) { viewModel.settings.iconSize.roundToPx() }
+    LaunchedEffect(viewModel.apps, iconPx, viewModel.repository.iconPack) {
+        viewModel.repository.preloadIcons(viewModel.apps.orEmpty(), iconPx)
+    }
+
     LaunchedEffect(viewModel.requestedPage) {
         viewModel.requestedPage?.let {
             pagerState.animateScrollToPage(it)
@@ -124,6 +129,7 @@ fun LauncherScreen(
                 query = viewModel.query,
                 onQueryChange = { viewModel.query = it },
                 focusSearch = viewModel.focusSearch,
+                workTab = viewModel.settings.workTab,
                 repository = viewModel.repository,
                 iconSize = viewModel.settings.iconSize,
                 onLaunch = onLaunch,

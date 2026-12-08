@@ -32,6 +32,8 @@ data class LauncherSettings(
     val gestures: Map<Gesture, GestureAction> = DefaultGestures,
     /** Keys of apps to leave out of the drawer. */
     val hiddenApps: Set<String> = emptySet(),
+    /** Whether work apps get their own tab in the drawer instead of being mixed in. */
+    val workTab: Boolean = true,
 ) {
     /** For values from outside, which may not be in range. */
     fun coerced() = copy(
@@ -96,6 +98,7 @@ class SettingsRepository(private val context: Context) {
             if (settings.iconPack == null) it.remove(ICON_PACK) else it[ICON_PACK] = settings.iconPack
             settings.gestures.forEach { (gesture, action) -> it[gesture.key] = action.name }
             it[HIDDEN_APPS] = settings.hiddenApps
+            it[WORK_TAB] = settings.workTab
         }
     }
 
@@ -114,6 +117,7 @@ class SettingsRepository(private val context: Context) {
                 GestureAction.named(this[gesture.key]) ?: fallback
             },
             hiddenApps = this[HIDDEN_APPS].orEmpty(),
+            workTab = this[WORK_TAB] ?: default.workTab,
         ).coerced()
     }
 
@@ -126,6 +130,7 @@ class SettingsRepository(private val context: Context) {
         val SHOW_LABELS = booleanPreferencesKey("show_labels")
         val ICON_PACK = stringPreferencesKey("icon_pack")
         val HIDDEN_APPS = stringSetPreferencesKey("hidden_apps")
+        val WORK_TAB = booleanPreferencesKey("work_tab")
         val Gesture.key get() = stringPreferencesKey("gesture_$name")
     }
 }

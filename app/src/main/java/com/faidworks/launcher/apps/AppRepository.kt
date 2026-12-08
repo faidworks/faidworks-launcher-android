@@ -10,8 +10,10 @@ import android.content.pm.LauncherApps
 import android.content.pm.PackageManager
 import android.content.pm.ShortcutInfo
 import android.net.Uri
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.Process
 import android.os.UserHandle
 import android.os.UserManager
 import android.util.Log
@@ -23,6 +25,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.toBitmap
+import com.faidworks.launcher.MainActivity
 import java.text.Collator
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
@@ -119,6 +122,7 @@ class AppRepository(private val context: Context) {
         return launcherApps.profiles
             .flatMap { user ->
                 val serial = userManager.getSerialNumberForUser(user)
+                val isWork = isWorkProfile(user)
                 val activities = try {
                     launcherApps.getActivityList(null, user)
                 } catch (e: SecurityException) {
@@ -133,13 +137,30 @@ class AppRepository(private val context: Context) {
                         userSerial = serial,
                         label = info.label.toString(),
                         iconVersion = iconVersions[info.componentName.packageName] ?: 0,
+                        isWork = isWork,
                     )
                 }
             }
-            .filter { it.packageName != context.packageName }
+            // Leaves out the launcher itself, but not the icon for its settings.
+            .filterNot {
+                it.packageName == context.packageName && it.className == MainActivity::class.java.name
+            }
             .sortedWith { a, b ->
                 collator.compare(a.label, b.label).takeIf { it != 0 } ?: a.key.compareTo(b.key)
             }
+    }
+
+    private fun isWorkProfile(user: UserHandle): Boolean {
+        if (user == Process.myUserHandle()) return false
+        // Before Android 15 there is no way to tell, but other kinds of profile were rare.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) return true
+        return launcherApps.getLauncherUserInfo(user)?.userType ==
+            UserManager.USER_TYPE_PROFILE_MANAGED
+    }
+
+    /** Loads icons ahead of time, so that they are ready when the user scrolls to them. */
+    suspend fun preloadIcons(apps: List<AppEntry>, sizePx: Int) {
+        apps.forEach { loadIcon(it, sizePx) }
     }
 
     fun cachedIcon(app: AppEntry, sizePx: Int): ImageBitmap? =
@@ -157,7 +178,11 @@ class AppRepository(private val context: Context) {
                     ?.let { context.packageManager.getUserBadgedIcon(it, user) }
                     ?: launcherApps.resolveActivity(Intent().setComponent(app.component), user)
                         ?.getBadgedIcon(0)
-                drawable?.toBitmap(sizePx, sizePx)?.asImageBitmap()?.also { icons.put(key, it) }
+                drawable?.toBitmap(sizePx, sizePx)?.asImageBitmap()?.also {
+                    // Uploads it to the GPU now instead of in the frame that first shows it.
+                    it.prepareToDraw()
+                    icons.put(key, it)
+                }
             } catch (e: SecurityException) {
                 Log.w(TAG, "Cannot load icon for ${app.key}", e)
                 null
@@ -274,6 +299,6 @@ class AppRepository(private val context: Context) {
     private companion object {
         const val TAG = "AppRepository"
         const val MAX_SHORTCUTS = 5
-        const val ICON_CACHE_KB = 32 * 1024
+        const val ICON_CACHE_KB = 64 * 1024
     }
 }

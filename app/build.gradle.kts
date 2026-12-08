@@ -29,6 +29,13 @@ android {
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
         }
+        // For daily use on a phone: as fast as a release, but with the ID and key of the debug
+        // build, so that either can be installed over the other without losing the layout.
+        create("daily") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".debug"
+            signingConfig = signingConfigs.getByName("debug")
+        }
     }
 
     compileOptions {

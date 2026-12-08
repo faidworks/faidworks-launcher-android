@@ -17,7 +17,7 @@ Early development: usable, but many features are still missing.
 - Hidden apps
 - Backup and restore to a file
 - Layout stored locally on the device
-- Work profile support (not yet tested on a device)
+- Work profile support, with an optional separate drawer tab
 
 ## Planned
 
@@ -39,7 +39,7 @@ Early development: usable, but many features are still missing.
 4. Drag an icon to move it, to the screen edge to change page, or to **Remove** at the top.
 5. Drop an app on the middle of another to make a folder. Drop it nearer the edge to swap the two.
 6. Long-press an icon and let go for its shortcuts and other actions.
-7. Long-press an empty spot for widgets, wallpaper and settings. Long-press a widget and let go to resize it.
+7. Long-press an empty spot for widgets, wallpaper and settings. The settings also have their own icon in the drawer. Long-press a widget and let go to resize it.
 
 To switch back, change the default home app in Android's settings.
 
@@ -53,7 +53,7 @@ Requires JDK 17 and the Android SDK (platform 36). The app runs on Android 9 (AP
 ./gradlew lintDebug           # lint
 ```
 
-Debug builds use the ID `com.faidworks.launcher.debug`, so they install next to a release build. `./gradlew assembleRelease` produces an unsigned APK.
+Debug builds use the ID `com.faidworks.launcher.debug`, so they install next to a release build. Debug builds also scroll noticeably slower. For daily use, run `./gradlew installDaily`: it is optimized like a release, but replaces the debug build and keeps its layout. `./gradlew assembleRelease` produces an unsigned APK.
 
 ### Testing with Waydroid
 

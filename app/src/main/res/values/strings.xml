@@ -68,4 +68,8 @@
     <string name="restore_failed">This file is not a valid backup</string>
     <string name="app_info">App info</string>
     <string name="uninstall">Uninstall</string>
+    <string name="tab_personal">Personal</string>
+    <string name="tab_work">Work</string>
+    <string name="work_tab">Separate drawer tab for work apps</string>
+    <string name="launcher_settings">Launcher settings</string>
 </resources>

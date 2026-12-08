@@ -7,24 +7,32 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -38,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import com.faidworks.launcher.R
 import com.faidworks.launcher.apps.AppEntry
 import com.faidworks.launcher.apps.AppRepository
+import kotlinx.coroutines.launch
 
 @Composable
 fun AppDrawer(
@@ -45,6 +54,7 @@ fun AppDrawer(
     query: String,
     onQueryChange: (String) -> Unit,
     focusSearch: Boolean,
+    workTab: Boolean,
     repository: AppRepository,
     iconSize: Dp,
     onLaunch: (AppEntry) -> Unit,
@@ -54,11 +64,20 @@ fun AppDrawer(
 ) {
     val focusRequester = remember { FocusRequester() }
     val gridState = rememberLazyGridState()
+    val workGridState = rememberLazyGridState()
+    val pagerState = rememberPagerState { 2 }
     val closeOnPull = rememberPullToClose(onClose)
 
     LaunchedEffect(focusSearch) { if (focusSearch) focusRequester.requestFocus() }
     // Item keys would otherwise keep the old position when better matches appear above it.
     LaunchedEffect(query) { gridState.scrollToItem(0) }
+
+    val grid = @Composable { shown: List<AppEntry>, state: LazyGridState ->
+        AppGrid(
+            shown, state, repository, iconSize, onLaunch, onLongPress, onAddToHome,
+            Modifier.nestedScroll(closeOnPull),
+        )
+    }
 
     Surface(
         modifier = Modifier.fillMaxSize(),
@@ -98,24 +117,64 @@ fun AppDrawer(
                     textAlign = TextAlign.Center,
                 )
             }
-            LazyVerticalGrid(
-                columns = GridCells.Adaptive(iconSize + 28.dp),
-                modifier = Modifier.fillMaxSize().nestedScroll(closeOnPull),
-                state = gridState,
-                contentPadding = PaddingValues(8.dp),
-            ) {
-                items(apps.orEmpty(), key = { it.key }) { app ->
-                    IconCell(
-                        label = app.label,
-                        onClick = { onLaunch(app) },
-                        onLongClick = { onLongPress(app) },
-                        actionLabel = stringResource(R.string.add_to_home),
-                        onAction = { onAddToHome(app) },
-                        modifier = Modifier.padding(vertical = 8.dp),
-                    ) {
-                        AppIcon(app, repository, iconSize)
-                    }
+            // A search covers both profiles, so the tabs only show without one.
+            val (workApps, personalApps) =
+                remember(apps) { apps.orEmpty().partition { it.isWork } }
+            if (workTab && query.isBlank() && workApps.isNotEmpty()) {
+                DrawerTabs(pagerState)
+                HorizontalPager(pagerState, Modifier.fillMaxSize()) { page ->
+                    grid(if (page == 0) personalApps else workApps, if (page == 0) gridState else workGridState)
                 }
+            } else {
+                grid(apps.orEmpty(), gridState)
+            }
+        }
+    }
+}
+
+@Composable
+private fun DrawerTabs(pagerState: PagerState) {
+    val scope = rememberCoroutineScope()
+    PrimaryTabRow(selectedTabIndex = pagerState.currentPage, containerColor = Color.Transparent) {
+        listOf(R.string.tab_personal, R.string.tab_work).forEachIndexed { page, label ->
+            Tab(
+                selected = pagerState.currentPage == page,
+                onClick = { scope.launch { pagerState.animateScrollToPage(page) } },
+                text = { Text(stringResource(label)) },
+                unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun AppGrid(
+    apps: List<AppEntry>,
+    state: LazyGridState,
+    repository: AppRepository,
+    iconSize: Dp,
+    onLaunch: (AppEntry) -> Unit,
+    onLongPress: (AppEntry) -> Unit,
+    onAddToHome: (AppEntry) -> Unit,
+    modifier: Modifier,
+) {
+    val addToHome = stringResource(R.string.add_to_home)
+    LazyVerticalGrid(
+        columns = GridCells.Adaptive(iconSize + 28.dp),
+        modifier = modifier.fillMaxSize(),
+        state = state,
+        contentPadding = PaddingValues(8.dp),
+    ) {
+        items(apps, key = { it.key }) { app ->
+            IconCell(
+                label = app.label,
+                onClick = { onLaunch(app) },
+                onLongClick = { onLongPress(app) },
+                actionLabel = addToHome,
+                onAction = { onAddToHome(app) },
+                modifier = Modifier.padding(vertical = 8.dp),
+            ) {
+                AppIcon(app, repository, iconSize)
             }
         }
     }

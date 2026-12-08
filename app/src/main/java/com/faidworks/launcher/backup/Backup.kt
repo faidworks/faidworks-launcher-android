@@ -32,6 +32,7 @@ fun Backup.toJson(): String {
         .put("showLabels", settings.showLabels)
         .putOpt("iconPack", settings.iconPack)
         .put("gestures", gestures)
+        .put("workTab", settings.workTab)
         .put("hiddenApps", JSONArray(settings.hiddenApps.sorted()))
     val itemsJson = JSONArray()
     items.forEach {
@@ -88,6 +89,7 @@ private fun parseSettings(json: JSONObject): LauncherSettings {
             GestureAction.named(gestures.optString(gesture.name)) ?: fallback
         },
         hiddenApps = List(hidden.length()) { hidden.getString(it) }.toSet(),
+        workTab = json.optBoolean("workTab", default.workTab),
     ).coerced()
 }
 

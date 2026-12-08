@@ -125,6 +125,12 @@ fun SettingsScreen(viewModel: LauncherViewModel, onBackUp: () -> Unit, onRestore
                 stringResource(R.string.hidden_apps), hiddenCount.toString(), viewModel::openHiddenApps,
             )
 
+            if (viewModel.apps.orEmpty().any { it.isWork }) {
+                SwitchSetting(stringResource(R.string.work_tab), settings.workTab) {
+                    viewModel.changeSettings(settings.copy(workTab = it))
+                }
+            }
+
             SectionTitle(stringResource(R.string.settings_backup))
             ClickableSetting(stringResource(R.string.back_up), onClick = onBackUp)
             ClickableSetting(stringResource(R.string.restore)) { confirmRestore = true }

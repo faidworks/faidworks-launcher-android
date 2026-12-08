@@ -1,18 +1,17 @@
 package com.faidworks.launcher.ui
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -21,7 +20,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
@@ -31,12 +30,14 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.faidworks.launcher.apps.AppEntry
 import com.faidworks.launcher.apps.AppRepository
 import com.faidworks.launcher.settings.LauncherSettings
 
 private val BaseIconSize = 52.dp
+private val CellRipple = ripple(bounded = false, radius = 44.dp)
 
 /** The icon size chosen in the settings. */
 val LauncherSettings.iconSize: Dp get() = BaseIconSize * (iconPercent / 100f)
@@ -56,8 +57,13 @@ fun IconCell(
 ) {
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            // Unbounded, because clipping a ripple to the cell would cost every cell a layer.
+            .combinedClickable(
+                interactionSource = null,
+                indication = CellRipple,
+                onClick = onClick,
+                onLongClick = onLongClick,
+            )
             .semantics {
                 if (!showLabel) contentDescription = label
                 customActions = listOf(CustomAccessibilityAction(actionLabel) { onAction(); true })
@@ -98,11 +104,14 @@ fun AppIcon(
     val sizePx = with(LocalDensity.current) { size.roundToPx() }
     val pack = repository.iconPack
     var icon by remember(app, sizePx, pack) { mutableStateOf(repository.cachedIcon(app, sizePx)) }
-    LaunchedEffect(app, sizePx, pack) {
-        if (icon == null) icon = repository.loadIcon(app, sizePx)
+    if (icon == null) {
+        LaunchedEffect(app, sizePx, pack) { icon = repository.loadIcon(app, sizePx) }
     }
-    Box(modifier.size(size)) {
-        // The cell already names the app for screen readers.
-        icon?.let { Image(it, contentDescription = null, Modifier.fillMaxSize()) }
-    }
+    // Drawn directly, as this is the part that repeats most while scrolling. It needs no
+    // description, because the cell already names the app for screen readers.
+    Spacer(
+        modifier.size(size).drawBehind {
+            icon?.let { drawImage(it, dstSize = IntSize(this.size.width.toInt(), this.size.height.toInt())) }
+        },
+    )
 }

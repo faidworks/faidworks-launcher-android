@@ -60,6 +60,19 @@
             </intent-filter>
         </activity>
 
+        <!-- A separate icon that opens the settings. See isSettingsIntent in MainActivity. -->
+        <activity-alias
+            android:name=".SettingsAlias"
+            android:exported="true"
+            android:icon="@mipmap/ic_settings"
+            android:label="@string/launcher_settings"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
         <!-- Off until the user turns it on in the system settings. -->
         <service
             android:name=".gestures.LockScreenService"

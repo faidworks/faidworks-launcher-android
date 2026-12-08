@@ -23,6 +23,7 @@ class BackupTest {
             Gesture.DOUBLE_TAP to GestureAction.LOCK_SCREEN,
         ),
         hiddenApps = setOf("a/b#0", "c/d#10"),
+        workTab = false,
     )
     private val items = listOf(
         HomeItem(1, "app", "Main", 0, Place(Container.DOCK, 0, 2, 0)),

@@ -69,6 +69,7 @@ class MainActivity : ComponentActivity() {
         val bars = SystemBarStyle.dark(Color.TRANSPARENT)
         enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null && isSettingsIntent(intent)) viewModel.openSettings()
         setContent {
             LauncherTheme {
                 LauncherScreen(
@@ -106,7 +107,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         // Home pressed on the home screen itself, rather than to return from another app.
-        if (inFront) viewModel.onHomePressed()
+        if (isSettingsIntent(intent)) viewModel.openSettings() else if (inFront) viewModel.onHomePressed()
     }
 
     override fun onStop() {
@@ -118,7 +119,15 @@ class MainActivity : ComponentActivity() {
         if (!isChangingConfigurations) viewModel.showHome()
     }
 
+    /** Whether the settings icon was opened, rather than the launcher. */
+    private fun isSettingsIntent(intent: Intent) = intent.component?.className == SETTINGS_ALIAS
+
     private fun launchApp(app: AppEntry) {
+        if (app.packageName == packageName && app.className == SETTINGS_ALIAS) {
+            // Going through the system would start a second copy of this activity.
+            viewModel.openSettings()
+            return
+        }
         if (!viewModel.repository.launch(app)) toast(getString(R.string.launch_failed, app.label))
     }
 
@@ -183,6 +192,7 @@ class MainActivity : ComponentActivity() {
 
     private companion object {
         const val REQUEST_WIDGET_SETUP = 1
+        const val SETTINGS_ALIAS = "com.faidworks.launcher.SettingsAlias"
         const val BACKUP_NAME = "faidworks-launcher-backup.json"
     }
 }
