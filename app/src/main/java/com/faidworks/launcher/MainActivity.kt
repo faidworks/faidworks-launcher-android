@@ -32,10 +32,6 @@ class MainActivity : ComponentActivity() {
     private var inFront = false
     private var isDefault by mutableStateOf(true)
 
-    // The role prompt needs startActivityForResult; onResume picks up the outcome.
-    private val requestHome =
-        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {}
-
     private val allowWidget =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
             if (it.resultCode == RESULT_OK) setUpWidget() else viewModel.cancelAddingWidget()
@@ -74,7 +70,7 @@ class MainActivity : ComponentActivity() {
                 LauncherScreen(
                     viewModel = viewModel,
                     isDefault = isDefault,
-                    onSetDefault = { requestHome.launch(requestHomeIntent(this)) },
+                    onSetDefault = { if (!openHomeSettings(this)) toast(getString(R.string.action_failed)) },
                     onLaunch = ::launchApp,
                     onShortcut = {
                         if (!viewModel.repository.launch(it)) {

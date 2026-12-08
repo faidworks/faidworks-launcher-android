@@ -34,7 +34,7 @@ Early development: usable, but many features are still missing.
 
 ## Using it
 
-1. Open Faidworks Launcher and tap **Set as default launcher**.
+1. Open Faidworks Launcher and tap **Set as default launcher**, then pick it from the list.
 2. Swipe up for the app drawer, or tap the search bar to search. Both search bars can be turned off in the settings.
 3. Long-press an app in the drawer and drag it to the home screen or dock.
 4. Drag an icon to move it, to the screen edge to change page, or to **Remove** at the top.
