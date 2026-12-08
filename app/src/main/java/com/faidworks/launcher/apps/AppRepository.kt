@@ -25,7 +25,6 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.toBitmap
-import com.faidworks.launcher.MainActivity
 import java.text.Collator
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
@@ -141,10 +140,8 @@ class AppRepository(private val context: Context) {
                     )
                 }
             }
-            // Leaves out the launcher itself, but not the icon for its settings.
-            .filterNot {
-                it.packageName == context.packageName && it.className == MainActivity::class.java.name
-            }
+            // The launcher's own icon opens its settings, so a copy in the work profile is no use.
+            .filterNot { it.packageName == context.packageName && it.isWork }
             .sortedWith { a, b ->
                 collator.compare(a.label, b.label).takeIf { it != 0 } ?: a.key.compareTo(b.key)
             }

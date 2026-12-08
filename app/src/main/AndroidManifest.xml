@@ -53,25 +53,12 @@
                 <category android:name="android.intent.category.HOME" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
-            <!-- App icon, so it can be opened before it is the default home app. -->
+            <!-- App icon. Opens the settings if the launcher is already in front. -->
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-
-        <!-- A separate icon that opens the settings. See isSettingsIntent in MainActivity. -->
-        <activity-alias
-            android:name=".SettingsAlias"
-            android:exported="true"
-            android:icon="@mipmap/ic_settings"
-            android:label="@string/launcher_settings"
-            android:targetActivity=".MainActivity">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
 
         <!-- Off until the user turns it on in the system settings. -->
         <service

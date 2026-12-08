@@ -140,7 +140,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             settings = settingsRepository.load()
             reloadIconPack()
             // Normally changes nothing, unless the app died between saving settings and layout.
-            val loaded = layoutRepository.load().fitTo(grid).tidyFolders()
+            val loaded = layoutRepository.load().map(::replaceSettingsIcon).fitTo(grid).tidyFolders()
             widgets.releaseAllExcept(loaded.mapNotNullTo(HashSet()) { it.widgetId })
             layout = loaded
             repository.apps.collect {
@@ -292,9 +292,17 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         } ?: return null
         showHome()
         changeSettings(backup.settings.copy(showHint = settings.showHint))
-        update(usable.tidyFolders().fitTo(grid))
+        update(usable.map(::replaceSettingsIcon).tidyFolders().fitTo(grid))
         return backup.items.size - usable.size
     }
+
+    /** The settings used to have an icon of their own. Now the launcher's icon opens them. */
+    private fun replaceSettingsIcon(item: HomeItem): HomeItem =
+        if (item.className == OLD_SETTINGS_ICON) {
+            item.copy(className = MainActivity::class.java.name)
+        } else {
+            item
+        }
 
     /** A widget only works if it is still bound to this launcher, under the same id. */
     private fun isUsable(item: HomeItem): Boolean = when {
@@ -432,6 +440,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     private companion object {
         const val TAG = "LauncherViewModel"
+        const val OLD_SETTINGS_ICON = "com.faidworks.launcher.SettingsAlias"
         const val MAX_BACKUP_BYTES = 2 * 1024 * 1024
     }
 }

@@ -71,12 +71,11 @@
     <string name="tab_personal">Personal</string>
     <string name="tab_work">Work</string>
     <string name="work_tab">Separate drawer tab for work apps</string>
-    <string name="launcher_settings">Launcher settings</string>
     <string name="home_search">Show on home screen</string>
     <string name="drawer_search">Show in app drawer</string>
     <string name="hide_app">Hide from app drawer</string>
     <string name="unhide_app">Show in app drawer</string>
-    <string name="app_hidden">%1$s is hidden. To undo, open Launcher settings &gt; Hidden apps.</string>
+    <string name="app_hidden">%1$s is hidden. To undo, open Hidden apps in the launcher settings.</string>
     <string name="tab_options">Options</string>
     <string name="show_hidden">Show hidden</string>
     <string name="work_profile">Work profile</string>

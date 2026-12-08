@@ -40,7 +40,7 @@ Early development: usable, but many features are still missing.
 4. Drag an icon to move it, to the screen edge to change page, or to **Remove** at the top.
 5. Drop an app on the middle of another to make a folder. Drop it nearer the edge to swap the two.
 6. Long-press an icon and let go for its shortcuts and other actions.
-7. Long-press an empty spot for widgets, wallpaper and settings. The settings also have their own icon in the drawer. Long-press a widget and let go to resize it.
+7. Long-press an empty spot for widgets, wallpaper and settings. The launcher's own icon in the drawer also opens the settings. Long-press a widget and let go to resize it.
 
 To switch back, change the default home app in Android's settings.
 
