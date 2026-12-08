@@ -18,6 +18,7 @@ class BackupTest {
         dockIconPercent = 60,
         drawerIconPercent = 160,
         showLabels = false,
+        showDock = false,
         iconPack = "com.pack",
         gestures = mapOf(
             Gesture.SWIPE_UP to GestureAction.SEARCH,

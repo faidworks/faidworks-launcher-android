@@ -16,6 +16,7 @@ enum class GestureAction(@param:StringRes val label: Int) {
     SEARCH(R.string.action_search),
     NOTIFICATIONS(R.string.action_notifications),
     QUICK_SETTINGS(R.string.action_quick_settings),
+    TOGGLE_DOCK(R.string.action_dock),
     LOCK_SCREEN(R.string.action_lock);
 
     companion object {

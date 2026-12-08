@@ -28,6 +28,8 @@ data class LauncherSettings(
     val grid: GridSpec = GridSpec(),
     /** For the home screen and folders. */
     val iconPercent: Int = 100,
+    /** A hidden dock keeps its icons. */
+    val showDock: Boolean = true,
     val dockIconPercent: Int = 100,
     /** The gap between dock icons, in percent of their size. Null to fill the width. */
     val dockSpacing: Int? = null,
@@ -127,6 +129,7 @@ class SettingsRepository(private val context: Context) {
             it[DOCK_ICON_PERCENT] = settings.dockIconPercent
             it[DRAWER_ICON_PERCENT] = settings.drawerIconPercent
             it[SHOW_LABELS] = settings.showLabels
+            it[SHOW_DOCK] = settings.showDock
             it.putOrRemove(ICON_PACK, settings.iconPack)
             settings.gestures.forEach { (gesture, action) -> it[gesture.key] = action.name }
             it[HIDDEN_APPS] = settings.hiddenApps
@@ -159,6 +162,7 @@ class SettingsRepository(private val context: Context) {
             dockIconPercent = this[DOCK_ICON_PERCENT] ?: this[ICON_PERCENT] ?: default.dockIconPercent,
             drawerIconPercent = this[DRAWER_ICON_PERCENT] ?: this[ICON_PERCENT] ?: default.drawerIconPercent,
             showLabels = this[SHOW_LABELS] ?: default.showLabels,
+            showDock = this[SHOW_DOCK] ?: default.showDock,
             iconPack = this[ICON_PACK],
             gestures = default.gestures.mapValues { (gesture, fallback) ->
                 GestureAction.named(this[gesture.key]) ?: fallback
@@ -185,6 +189,7 @@ class SettingsRepository(private val context: Context) {
         val DOCK_ICON_PERCENT = intPreferencesKey("dock_icon_percent")
         val DRAWER_ICON_PERCENT = intPreferencesKey("drawer_icon_percent")
         val SHOW_LABELS = booleanPreferencesKey("show_labels")
+        val SHOW_DOCK = booleanPreferencesKey("show_dock")
         val ICON_PACK = stringPreferencesKey("icon_pack")
         val HIDDEN_APPS = stringSetPreferencesKey("hidden_apps")
         val WORK_TAB = booleanPreferencesKey("work_tab")

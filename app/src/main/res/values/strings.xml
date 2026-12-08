@@ -83,4 +83,6 @@
     <string name="rows_on_screen">Rows on screen</string>
     <string name="automatic">Auto</string>
     <string name="icon_spacing">Icon spacing</string>
+    <string name="action_dock">Hide or show dock</string>
+    <string name="show_dock">Show dock</string>
 </resources>

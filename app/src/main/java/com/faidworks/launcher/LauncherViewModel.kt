@@ -252,6 +252,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         if (newPack) viewModelScope.launch { reloadIconPack() }
     }
 
+    fun toggleDock() = changeSettings(settings.copy(showDock = !settings.showDock))
+
     /** Returns false if the file could not be written. */
     suspend fun backUpTo(file: Uri): Boolean {
         val items = layout ?: return false

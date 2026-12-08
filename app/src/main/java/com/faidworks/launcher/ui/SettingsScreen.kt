@@ -102,6 +102,9 @@ fun SettingsScreen(viewModel: LauncherViewModel, onBackUp: () -> Unit, onRestore
             }
 
             SectionTitle(stringResource(R.string.settings_dock))
+            SwitchSetting(stringResource(R.string.show_dock), settings.showDock) {
+                viewModel.changeSettings(settings.copy(showDock = it))
+            }
             NumberSetting(
                 stringResource(R.string.dock_columns), grid.dockColumns, LauncherSettings.DockColumns,
             ) {

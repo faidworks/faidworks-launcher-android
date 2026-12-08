@@ -130,6 +130,7 @@ class MainActivity : ComponentActivity() {
             GestureAction.SEARCH -> viewModel.openDrawer(search = true).let { true }
             GestureAction.NOTIFICATIONS -> StatusBar.showNotifications(this)
             GestureAction.QUICK_SETTINGS -> StatusBar.showQuickSettings(this)
+            GestureAction.TOGGLE_DOCK -> viewModel.toggleDock().let { true }
             GestureAction.LOCK_SCREEN -> {
                 if (!LockScreenService.lock()) viewModel.askForLockAccess = true
                 true
