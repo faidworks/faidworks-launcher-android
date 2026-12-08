@@ -79,6 +79,14 @@ fun SettingsScreen(viewModel: LauncherViewModel, onBackUp: () -> Unit, onRestore
                 style = MaterialTheme.typography.headlineSmall,
             )
 
+            SectionTitle(stringResource(R.string.settings_search))
+            SwitchSetting(stringResource(R.string.home_search), settings.homeSearch) {
+                viewModel.changeSettings(settings.copy(homeSearch = it))
+            }
+            SwitchSetting(stringResource(R.string.drawer_search), settings.drawerSearch) {
+                viewModel.changeSettings(settings.copy(drawerSearch = it))
+            }
+
             SectionTitle(stringResource(R.string.settings_home))
             NumberSetting(stringResource(R.string.columns), grid.columns, LauncherSettings.Columns) {
                 viewModel.editedGrid = grid.copy(columns = it)
@@ -93,9 +101,6 @@ fun SettingsScreen(viewModel: LauncherViewModel, onBackUp: () -> Unit, onRestore
             }
             SwitchSetting(stringResource(R.string.show_labels), settings.showLabels) {
                 viewModel.changeSettings(settings.copy(showLabels = it))
-            }
-            SwitchSetting(stringResource(R.string.home_search), settings.homeSearch) {
-                viewModel.changeSettings(settings.copy(homeSearch = it))
             }
 
             SectionTitle(stringResource(R.string.settings_icons))
@@ -127,10 +132,6 @@ fun SettingsScreen(viewModel: LauncherViewModel, onBackUp: () -> Unit, onRestore
             ClickableSetting(
                 stringResource(R.string.hidden_apps), hiddenCount.toString(), viewModel::openHiddenApps,
             )
-
-            SwitchSetting(stringResource(R.string.drawer_search), settings.drawerSearch) {
-                viewModel.changeSettings(settings.copy(drawerSearch = it))
-            }
             if (viewModel.workProfileOn != null) {
                 SwitchSetting(stringResource(R.string.work_tab), settings.workTab) {
                     viewModel.changeSettings(settings.copy(workTab = it))
