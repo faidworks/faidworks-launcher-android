@@ -1,0 +1,25 @@
+# Build output
+build/
+.gradle/
+.kotlin/
+*.apk
+*.aab
+*.hprof
+
+# Machine-specific
+local.properties
+.idea/
+*.iml
+.vscode/
+.claude/settings.local.json
+.DS_Store
+
+# Signing keys and secrets
+*.jks
+*.keystore
+*.p12
+*.pem
+keystore.properties
+google-services.json
+.env
+.env.*

@@ -1,0 +1,66 @@
+# Faidworks Launcher
+
+A home screen replacement for Android, built with Kotlin and Jetpack Compose. No ads, no trackers, no internet permission.
+
+Early development: usable, but many features are still missing.
+
+## Features
+
+- App drawer that updates as apps are installed, removed or changed
+- Search that ignores case and accents and puts the best match first
+- Home screen pages and a dock, arranged by drag and drop
+- Layout stored locally on the device
+- Work profile support (not yet tested on a device)
+
+## Planned
+
+- [ ] Widgets
+- [ ] Folders, icon packs, grid and icon size settings
+- [ ] Custom gestures, hidden apps, backup and restore
+
+## Using it
+
+1. Open Faidworks Launcher and tap **Set as default launcher**.
+2. Swipe up for the app drawer, or tap the search bar to search.
+3. Long-press an app in the drawer and drag it to the home screen or dock.
+4. Drag an icon to move it, to the screen edge to change page, or to **Remove** at the top.
+
+To switch back, change the default home app in Android's settings.
+
+## Building
+
+Requires JDK 17 and the Android SDK (platform 36). The app runs on Android 9 (API 28) and later.
+
+```sh
+./gradlew installDebug        # build and install on a connected device
+./gradlew testDebugUnitTest   # unit tests
+./gradlew lintDebug           # lint
+```
+
+Debug builds use the ID `com.faidworks.launcher.debug`, so they install next to a release build. `./gradlew assembleRelease` produces an unsigned APK.
+
+### Testing with Waydroid
+
+```sh
+waydroid session start        # keep running, use another terminal for the rest
+waydroid show-full-ui
+waydroid status               # shows the IP address
+adb connect <ip>:5555
+./gradlew installDebug
+```
+
+## Project structure
+
+Under `app/src/main/java/com/faidworks/launcher/`:
+
+- `apps/`: lists, searches and launches installed apps
+- `layout/`: home screen layout rules and storage (Room)
+- `ui/`: Compose screens and drag and drop
+
+`app/schemas/` holds the exported database schemas. Keep them in version control, as migrations depend on them.
+
+## License
+
+Copyright (C) 2026 Tim Sippell
+
+Licensed under the [GNU General Public License v3.0](LICENSE).
