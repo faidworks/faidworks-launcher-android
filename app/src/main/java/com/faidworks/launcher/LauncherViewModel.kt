@@ -156,7 +156,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     /** The page that shows while [screen] is [Screen.SETTINGS]. */
     var settingsPage by mutableStateOf(SettingsPage.MAIN)
 
-    /** True if the drawer was opened to search, so the keyboard should show at once. */
+    /** True if the user asked to search, so the drawer should show the search bar and keyboard. */
     var focusSearch by mutableStateOf(false)
         private set
 
@@ -212,6 +212,11 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         showHidden = false
         dismissHint()
         show(Screen.DRAWER)
+    }
+
+    /** Starts a search in the drawer that is already open. */
+    fun searchDrawer() {
+        focusSearch = true
     }
 
     /** Removes the hint on the empty home screen for good, once the user has done anything there. */

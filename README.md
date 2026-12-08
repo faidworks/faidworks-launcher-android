@@ -9,6 +9,7 @@ Early development: usable, but many features are still missing.
 - App drawer that updates as apps are installed, removed or changed
 - Search that ignores case and accents and puts the best match first
 - Search bars on the home screen and in the drawer, each of which can be turned off
+- Optionally, pulling down in the drawer to search
 - Home screen pages and a dock, arranged by drag and drop
 - Widgets that can be moved and resized
 - Folders, whose apps can be rearranged by dragging

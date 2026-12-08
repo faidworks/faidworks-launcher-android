@@ -43,6 +43,7 @@ fun Backup.toJson(): String {
         .put("workTab", settings.workTab)
         .put("homeSearch", settings.homeSearch)
         .put("drawerSearch", settings.drawerSearch)
+        .put("pullToSearch", settings.pullToSearch)
         .put("drawerLabels", settings.drawerLabels)
         .putOpt("drawerColumns", settings.drawerColumns)
         .putOpt("drawerRows", settings.drawerRows)
@@ -120,6 +121,7 @@ private fun parseSettings(json: JSONObject): LauncherSettings {
         workTab = json.optBoolean("workTab", default.workTab),
         homeSearch = json.optBoolean("homeSearch", default.homeSearch),
         drawerSearch = json.optBoolean("drawerSearch", default.drawerSearch),
+        pullToSearch = json.optBoolean("pullToSearch", default.pullToSearch),
         drawerLabels = json.optBoolean("drawerLabels", default.drawerLabels),
         drawerColumns = json.intOrNull("drawerColumns"),
         drawerRows = json.intOrNull("drawerRows"),

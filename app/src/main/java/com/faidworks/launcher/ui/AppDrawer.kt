@@ -54,6 +54,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -98,6 +99,8 @@ fun AppDrawer(
     onQueryChange: (String) -> Unit,
     showSearch: Boolean,
     focusSearch: Boolean,
+    pullToSearch: Boolean,
+    onSearch: () -> Unit,
     profiles: ProfileStates,
     separateWork: Boolean,
     onSwitchProfile: (Profile, Boolean) -> Unit,
@@ -125,7 +128,16 @@ fun AppDrawer(
     val privateGridState = rememberLazyGridState()
     val tabs = remember(profiles, separateWork) { drawerTabs(profiles, separateWork) }
     val pagerState = rememberPagerState { tabs.size }
-    val closeOnPull = rememberPullToClose(onClose)
+    var searchFocused by remember { mutableStateOf(false) }
+    val pullDown = rememberPullDown {
+        if (pullToSearch && !searchFocused) {
+            onSearch()
+            // If the search bar is not there yet, it gets the focus once it is.
+            if (showSearch) focusRequester.requestFocus()
+        } else {
+            onClose()
+        }
+    }
     val focusManager = LocalFocusManager.current
     var goToPrivateTab by remember { mutableStateOf(false) }
 
@@ -152,7 +164,7 @@ fun AppDrawer(
         AppGrid(
             foldersHere, foldersFirst, { onOpenFolder(it, tab) }, onDeleteFolder, others, state, repository, iconSize, columns, rows, spacing, showLabels,
             onLaunch, onLongPress, onAddToHome,
-            Modifier.nestedScroll(closeOnPull),
+            Modifier.nestedScroll(pullDown),
         )
     }
 
@@ -169,7 +181,8 @@ fun AppDrawer(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 8.dp)
-                        .focusRequester(focusRequester),
+                        .focusRequester(focusRequester)
+                        .onFocusChanged { searchFocused = it.isFocused },
                     placeholder = { Text(stringResource(R.string.search_apps)) },
                     trailingIcon = if (query.isEmpty()) null else {
                         {
@@ -239,7 +252,7 @@ fun AppDrawer(
                         } else {
                             LockedPrivateSpace(
                                 onUnlock = { onSwitchProfile(Profile.PRIVATE, true) },
-                                modifier = Modifier.nestedScroll(closeOnPull),
+                                modifier = Modifier.nestedScroll(pullDown),
                             )
                         }
                     }
@@ -268,7 +281,7 @@ private fun PrivateSpaceBar(onSettings: () -> Unit, onLock: () -> Unit) {
 @Composable
 private fun LockedPrivateSpace(onUnlock: () -> Unit, modifier: Modifier) {
     Column(
-        // Scrollable, so that pulling down closes the drawer here too.
+        // Scrollable, so that pulling down works here too.
         modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(32.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -475,11 +488,11 @@ private fun AppGrid(
     }
 }
 
-/** Closes the drawer when the user keeps pulling down with the list already at the top. */
+/** Calls [onPull] when the user keeps pulling down with the list already at the top. */
 @Composable
-private fun rememberPullToClose(onClose: () -> Unit): NestedScrollConnection {
+private fun rememberPullDown(onPull: () -> Unit): NestedScrollConnection {
     val threshold = with(LocalDensity.current) { SwipeThreshold.toPx() }
-    return remember(threshold, onClose) {
+    return remember(threshold, onPull) {
         object : NestedScrollConnection {
             private var pulled = 0f
 
@@ -493,7 +506,7 @@ private fun rememberPullToClose(onClose: () -> Unit): NestedScrollConnection {
             }
 
             override suspend fun onPreFling(available: Velocity): Velocity {
-                if (pulled > threshold) onClose()
+                if (pulled > threshold) onPull()
                 pulled = 0f
                 return Velocity.Zero
             }

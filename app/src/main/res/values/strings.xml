@@ -83,6 +83,8 @@
     <string name="action_dock">Hide or show dock</string>
     <string name="show_dock">Show dock</string>
     <string name="show_search">Show search bar</string>
+    <string name="pull_to_search">Pull down to search</string>
+    <string name="pull_to_search_note">At the top of the list. Pull down again to close the drawer. If this is off, the first pull closes it.</string>
     <string name="back">Back</string>
     <string name="card_grid">Grid</string>
     <string name="card_icons">Icons</string>

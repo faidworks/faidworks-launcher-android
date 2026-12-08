@@ -55,6 +55,8 @@ data class LauncherSettings(
     val workTab: Boolean = true,
     val homeSearch: Boolean = true,
     val drawerSearch: Boolean = true,
+    /** Whether pulling down at the top of the drawer starts a search instead of closing it. */
+    val pullToSearch: Boolean = false,
     val drawerLabels: Boolean = true,
     /** Null to fit as many as the icon size allows. */
     val drawerColumns: Int? = null,
@@ -153,6 +155,7 @@ class SettingsRepository(private val context: Context) {
             it[WORK_TAB] = settings.workTab
             it[HOME_SEARCH] = settings.homeSearch
             it[DRAWER_SEARCH] = settings.drawerSearch
+            it[PULL_TO_SEARCH] = settings.pullToSearch
             it[DRAWER_LABELS] = settings.drawerLabels
             it[SHOW_HINT] = settings.showHint
             it.putOrRemove(DRAWER_COLUMNS, settings.drawerColumns)
@@ -192,6 +195,7 @@ class SettingsRepository(private val context: Context) {
             workTab = this[WORK_TAB] ?: default.workTab,
             homeSearch = this[HOME_SEARCH] ?: default.homeSearch,
             drawerSearch = this[DRAWER_SEARCH] ?: default.drawerSearch,
+            pullToSearch = this[PULL_TO_SEARCH] ?: default.pullToSearch,
             drawerLabels = this[DRAWER_LABELS] ?: default.drawerLabels,
             showHint = this[SHOW_HINT] ?: default.showHint,
             drawerColumns = this[DRAWER_COLUMNS],
@@ -227,6 +231,7 @@ class SettingsRepository(private val context: Context) {
         val WORK_TAB = booleanPreferencesKey("work_tab")
         val HOME_SEARCH = booleanPreferencesKey("home_search")
         val DRAWER_SEARCH = booleanPreferencesKey("drawer_search")
+        val PULL_TO_SEARCH = booleanPreferencesKey("pull_to_search")
         val DRAWER_LABELS = booleanPreferencesKey("drawer_labels")
         val DRAWER_COLUMNS = intPreferencesKey("drawer_columns")
         val DRAWER_ROWS = intPreferencesKey("drawer_rows")

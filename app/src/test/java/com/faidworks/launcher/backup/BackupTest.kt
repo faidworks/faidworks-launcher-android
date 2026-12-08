@@ -35,6 +35,7 @@ class BackupTest {
         workTab = false,
         homeSearch = false,
         drawerSearch = false,
+        pullToSearch = true,
         drawerLabels = false,
         drawerColumns = 6,
         drawerRows = 7,

@@ -200,6 +200,13 @@ private fun DrawerPage(viewModel: LauncherViewModel) {
             viewModel.changeSettings(settings.copy(drawerSearch = it))
         }
         SwitchSetting(
+            stringResource(R.string.pull_to_search),
+            settings.pullToSearch,
+            note = stringResource(R.string.pull_to_search_note),
+        ) {
+            viewModel.changeSettings(settings.copy(pullToSearch = it))
+        }
+        SwitchSetting(
             stringResource(R.string.folders_first),
             settings.foldersFirst,
             note = stringResource(R.string.folders_first_note),
