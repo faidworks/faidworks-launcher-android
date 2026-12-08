@@ -24,6 +24,8 @@ class BackupTest {
         ),
         hiddenApps = setOf("a/b#0", "c/d#10"),
         workTab = false,
+        homeSearch = false,
+        drawerSearch = false,
     )
     private val items = listOf(
         HomeItem(1, "app", "Main", 0, Place(Container.DOCK, 0, 2, 0)),

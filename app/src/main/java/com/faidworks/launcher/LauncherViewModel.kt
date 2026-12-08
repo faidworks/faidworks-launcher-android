@@ -67,7 +67,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     var query by mutableStateOf("")
     val results: List<AppEntry>? by derivedStateOf {
-        apps?.let { all -> searchApps(all.filter { it.key !in settings.hiddenApps }, query) }
+        apps?.let { all -> searchApps(all.filterNot(::isHidden), query) }
     }
 
     private val settingsRepository = (application as LauncherApp).settings
@@ -147,7 +147,22 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     fun openDrawer(search: Boolean) {
         query = ""
         focusSearch = search
+        dismissHint()
         show(Screen.DRAWER)
+    }
+
+    /** Removes the hint on the empty home screen for good, once the user has done anything there. */
+    fun dismissHint() {
+        // Before the layout is there, the settings may not be loaded either.
+        if (settings.showHint && layout != null) changeSettings(settings.copy(showHint = false))
+    }
+
+    fun isHidden(app: AppEntry): Boolean = app.key in settings.hiddenApps
+
+    /** Hidden apps are left out of the drawer and search, but keep their home screen icons. */
+    fun setHidden(app: AppEntry, hidden: Boolean) {
+        val keys = settings.hiddenApps
+        changeSettings(settings.copy(hiddenApps = if (hidden) keys + app.key else keys - app.key))
     }
 
     /** Opens the menu for an empty spot on [page]. */
@@ -259,7 +274,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
             }
         } ?: return null
         showHome()
-        changeSettings(backup.settings)
+        changeSettings(backup.settings.copy(showHint = settings.showHint))
         update(usable.tidyFolders().fitTo(grid))
         return backup.items.size - usable.size
     }

@@ -94,6 +94,9 @@ fun SettingsScreen(viewModel: LauncherViewModel, onBackUp: () -> Unit, onRestore
             SwitchSetting(stringResource(R.string.show_labels), settings.showLabels) {
                 viewModel.changeSettings(settings.copy(showLabels = it))
             }
+            SwitchSetting(stringResource(R.string.home_search), settings.homeSearch) {
+                viewModel.changeSettings(settings.copy(homeSearch = it))
+            }
 
             SectionTitle(stringResource(R.string.settings_icons))
             NumberSetting(
@@ -120,11 +123,14 @@ fun SettingsScreen(viewModel: LauncherViewModel, onBackUp: () -> Unit, onRestore
             }
 
             SectionTitle(stringResource(R.string.settings_apps))
-            val hiddenCount = viewModel.apps.orEmpty().count { it.key in settings.hiddenApps }
+            val hiddenCount = viewModel.apps.orEmpty().count(viewModel::isHidden)
             ClickableSetting(
                 stringResource(R.string.hidden_apps), hiddenCount.toString(), viewModel::openHiddenApps,
             )
 
+            SwitchSetting(stringResource(R.string.drawer_search), settings.drawerSearch) {
+                viewModel.changeSettings(settings.copy(drawerSearch = it))
+            }
             if (viewModel.apps.orEmpty().any { it.isWork }) {
                 SwitchSetting(stringResource(R.string.work_tab), settings.workTab) {
                     viewModel.changeSettings(settings.copy(workTab = it))
@@ -140,7 +146,6 @@ fun SettingsScreen(viewModel: LauncherViewModel, onBackUp: () -> Unit, onRestore
 
 @Composable
 fun HiddenAppsScreen(viewModel: LauncherViewModel) {
-    val settings = viewModel.settings
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
         LazyColumn(Modifier.safeDrawingPadding()) {
             item {
@@ -158,15 +163,11 @@ fun HiddenAppsScreen(viewModel: LauncherViewModel) {
                 }
             }
             items(viewModel.apps.orEmpty(), key = { it.key }) { app ->
-                val hidden = app.key in settings.hiddenApps
+                val hidden = viewModel.isHidden(app)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .toggleable(hidden, role = Role.Checkbox) {
-                            val changed =
-                                if (it) settings.hiddenApps + app.key else settings.hiddenApps - app.key
-                            viewModel.changeSettings(settings.copy(hiddenApps = changed))
-                        }
+                        .toggleable(hidden, role = Role.Checkbox) { viewModel.setHidden(app, it) }
                         .padding(horizontal = 24.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {

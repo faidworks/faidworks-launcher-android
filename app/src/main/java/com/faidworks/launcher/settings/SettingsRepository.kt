@@ -34,6 +34,10 @@ data class LauncherSettings(
     val hiddenApps: Set<String> = emptySet(),
     /** Whether work apps get their own tab in the drawer instead of being mixed in. */
     val workTab: Boolean = true,
+    val homeSearch: Boolean = true,
+    val drawerSearch: Boolean = true,
+    /** Whether to explain an empty home screen. Off after its first use; not backed up. */
+    val showHint: Boolean = true,
 ) {
     /** For values from outside, which may not be in range. */
     fun coerced() = copy(
@@ -99,6 +103,9 @@ class SettingsRepository(private val context: Context) {
             settings.gestures.forEach { (gesture, action) -> it[gesture.key] = action.name }
             it[HIDDEN_APPS] = settings.hiddenApps
             it[WORK_TAB] = settings.workTab
+            it[HOME_SEARCH] = settings.homeSearch
+            it[DRAWER_SEARCH] = settings.drawerSearch
+            it[SHOW_HINT] = settings.showHint
         }
     }
 
@@ -118,6 +125,9 @@ class SettingsRepository(private val context: Context) {
             },
             hiddenApps = this[HIDDEN_APPS].orEmpty(),
             workTab = this[WORK_TAB] ?: default.workTab,
+            homeSearch = this[HOME_SEARCH] ?: default.homeSearch,
+            drawerSearch = this[DRAWER_SEARCH] ?: default.drawerSearch,
+            showHint = this[SHOW_HINT] ?: default.showHint,
         ).coerced()
     }
 
@@ -131,6 +141,9 @@ class SettingsRepository(private val context: Context) {
         val ICON_PACK = stringPreferencesKey("icon_pack")
         val HIDDEN_APPS = stringSetPreferencesKey("hidden_apps")
         val WORK_TAB = booleanPreferencesKey("work_tab")
+        val HOME_SEARCH = booleanPreferencesKey("home_search")
+        val DRAWER_SEARCH = booleanPreferencesKey("drawer_search")
+        val SHOW_HINT = booleanPreferencesKey("show_hint")
         val Gesture.key get() = stringPreferencesKey("gesture_$name")
     }
 }

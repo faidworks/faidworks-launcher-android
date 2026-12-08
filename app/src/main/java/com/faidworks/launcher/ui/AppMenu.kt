@@ -1,5 +1,6 @@
 package com.faidworks.launcher.ui
 
+import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.size
@@ -12,6 +13,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.faidworks.launcher.LauncherViewModel
@@ -40,6 +42,8 @@ fun AppMenu(
     onAppInfo: (AppEntry) -> Unit,
     onUninstall: (AppEntry) -> Unit,
 ) {
+    val context = LocalContext.current
+
     @Composable
     fun Entry(label: String, action: () -> Unit) = DropdownMenuItem(
         text = { Text(label) },
@@ -76,6 +80,15 @@ fun AppMenu(
             Entry(stringResource(R.string.add_to_home)) { viewModel.addToHome(menu.app) }
         }
         if (menu.app != null) {
+            if (viewModel.isHidden(menu.app)) {
+                Entry(stringResource(R.string.unhide_app)) { viewModel.setHidden(menu.app, false) }
+            } else {
+                val message = stringResource(R.string.app_hidden, menu.app.label)
+                Entry(stringResource(R.string.hide_app)) {
+                    viewModel.setHidden(menu.app, true)
+                    Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+                }
+            }
             Entry(stringResource(R.string.app_info)) { onAppInfo(menu.app) }
             if (menu.canUninstall) {
                 Entry(stringResource(R.string.uninstall)) { onUninstall(menu.app) }

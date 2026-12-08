@@ -53,6 +53,7 @@ fun AppDrawer(
     apps: List<AppEntry>?,
     query: String,
     onQueryChange: (String) -> Unit,
+    showSearch: Boolean,
     focusSearch: Boolean,
     workTab: Boolean,
     repository: AppRepository,
@@ -85,31 +86,33 @@ fun AppDrawer(
         contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
         Column(Modifier.safeDrawingPadding()) {
-            OutlinedTextField(
-                value = query,
-                onValueChange = onQueryChange,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp)
-                    .focusRequester(focusRequester),
-                placeholder = { Text(stringResource(R.string.search_apps)) },
-                trailingIcon = if (query.isEmpty()) null else {
-                    {
-                        TextButton(onClick = { onQueryChange("") }) {
-                            Text(stringResource(R.string.clear_search))
+            if (showSearch) {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = onQueryChange,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                        .focusRequester(focusRequester),
+                    placeholder = { Text(stringResource(R.string.search_apps)) },
+                    trailingIcon = if (query.isEmpty()) null else {
+                        {
+                            TextButton(onClick = { onQueryChange("") }) {
+                                Text(stringResource(R.string.clear_search))
+                            }
                         }
-                    }
-                },
-                singleLine = true,
-                shape = CircleShape,
-                keyboardOptions = KeyboardOptions(
-                    autoCorrectEnabled = false,
-                    imeAction = ImeAction.Go,
-                ),
-                keyboardActions = KeyboardActions(
-                    onGo = { if (query.isNotBlank()) apps?.firstOrNull()?.let(onLaunch) },
-                ),
-            )
+                    },
+                    singleLine = true,
+                    shape = CircleShape,
+                    keyboardOptions = KeyboardOptions(
+                        autoCorrectEnabled = false,
+                        imeAction = ImeAction.Go,
+                    ),
+                    keyboardActions = KeyboardActions(
+                        onGo = { if (query.isNotBlank()) apps?.firstOrNull()?.let(onLaunch) },
+                    ),
+                )
+            }
             if (apps != null && apps.isEmpty()) {
                 Text(
                     text = stringResource(R.string.no_results),

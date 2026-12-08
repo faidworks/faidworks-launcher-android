@@ -8,10 +8,11 @@ Early development: usable, but many features are still missing.
 
 - App drawer that updates as apps are installed, removed or changed
 - Search that ignores case and accents and puts the best match first
+- Search bars on the home screen and in the drawer, each of which can be turned off
 - Home screen pages and a dock, arranged by drag and drop
 - Widgets that can be moved and resized
 - Folders
-- App shortcuts, app info and uninstall from the menu of each icon
+- App shortcuts, hide, app info and uninstall from the menu of each icon
 - Icon packs, adjustable grid and icon size
 - Gestures: swipe up, swipe down and double tap
 - Hidden apps
@@ -34,7 +35,7 @@ Early development: usable, but many features are still missing.
 ## Using it
 
 1. Open Faidworks Launcher and tap **Set as default launcher**.
-2. Swipe up for the app drawer, or tap the search bar to search.
+2. Swipe up for the app drawer, or tap the search bar to search. Both search bars can be turned off in the settings.
 3. Long-press an app in the drawer and drag it to the home screen or dock.
 4. Drag an icon to move it, to the screen edge to change page, or to **Remove** at the top.
 5. Drop an app on the middle of another to make a folder. Drop it nearer the edge to swap the two.

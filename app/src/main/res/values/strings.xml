@@ -72,4 +72,9 @@
     <string name="tab_work">Work</string>
     <string name="work_tab">Separate drawer tab for work apps</string>
     <string name="launcher_settings">Launcher settings</string>
+    <string name="home_search">Show search bar on home screen</string>
+    <string name="drawer_search">Show search bar in app drawer</string>
+    <string name="hide_app">Hide from app drawer</string>
+    <string name="unhide_app">Show in app drawer</string>
+    <string name="app_hidden">%1$s is hidden. To undo, open Launcher settings &gt; Hidden apps.</string>
 </resources>

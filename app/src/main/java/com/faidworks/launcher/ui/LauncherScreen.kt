@@ -128,6 +128,8 @@ fun LauncherScreen(
                 apps = viewModel.results,
                 query = viewModel.query,
                 onQueryChange = { viewModel.query = it },
+                // Also shown if the user asked to search, from the home screen or by gesture.
+                showSearch = viewModel.settings.drawerSearch || viewModel.focusSearch,
                 focusSearch = viewModel.focusSearch,
                 workTab = viewModel.settings.workTab,
                 repository = viewModel.repository,

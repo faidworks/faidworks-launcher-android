@@ -4,6 +4,8 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -46,6 +48,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -105,6 +108,13 @@ fun HomeScreen(
     Column(
         Modifier
             .fillMaxSize()
+            .pointerInput(viewModel) {
+                // Sees every touch first, without taking it away from what was touched.
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    viewModel.dismissHint()
+                }
+            }
             .pointerInput(viewModel) {
                 var dragged = 0f
                 detectVerticalDragGestures(
@@ -166,7 +176,7 @@ fun HomeScreen(
             viewModel.resizing?.takeIf { it.place.page == pagerState.currentPage }?.let {
                 ResizeFrame(viewModel, it, rtl, Modifier.fillMaxSize().padding(horizontal = 12.dp))
             }
-            if (viewModel.layout?.isEmpty() == true && drag.dragged == null) {
+            if (viewModel.settings.showHint && viewModel.layout?.isEmpty() == true) {
                 Text(
                     text = stringResource(R.string.home_hint),
                     modifier = Modifier.align(Alignment.Center).padding(48.dp),
@@ -192,17 +202,19 @@ fun HomeScreen(
                 Text(stringResource(R.string.set_default))
             }
         }
-        Surface(
-            onClick = { viewModel.openDrawer(search = true) },
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
-            shape = CircleShape,
-            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.8f),
-            contentColor = MaterialTheme.colorScheme.onSurface,
-        ) {
-            Text(
-                text = stringResource(R.string.search_apps),
-                modifier = Modifier.padding(horizontal = 24.dp, vertical = 14.dp),
-            )
+        if (viewModel.settings.homeSearch) {
+            Surface(
+                onClick = { viewModel.openDrawer(search = true) },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp),
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.8f),
+                contentColor = MaterialTheme.colorScheme.onSurface,
+            ) {
+                Text(
+                    text = stringResource(R.string.search_apps),
+                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 14.dp),
+                )
+            }
         }
     }
 }
