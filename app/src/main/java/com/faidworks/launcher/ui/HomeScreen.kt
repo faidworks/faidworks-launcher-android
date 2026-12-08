@@ -2,6 +2,7 @@ package com.faidworks.launcher.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -9,10 +10,10 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.displayCutoutPadding
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBarsPadding
@@ -38,24 +39,31 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.coerceAtMost
 import androidx.compose.ui.unit.dp
 import com.faidworks.launcher.LauncherViewModel
 import com.faidworks.launcher.R
 import com.faidworks.launcher.apps.AppEntry
+import com.faidworks.launcher.layout.Area
 import com.faidworks.launcher.layout.Container
 import com.faidworks.launcher.layout.HomeItem
 import com.faidworks.launcher.layout.Place
+import com.faidworks.launcher.layout.add
+import com.faidworks.launcher.layout.itemAt
+import com.faidworks.launcher.layout.landing
 import kotlinx.coroutines.delay
 
 private val EdgeWidth = 28.dp
@@ -68,6 +76,7 @@ private val MinLabelledCell = 80.dp
 fun HomeScreen(
     viewModel: LauncherViewModel,
     pagerState: PagerState,
+    widgetViews: WidgetViews,
     isDefault: Boolean,
     onSetDefault: () -> Unit,
     onLaunch: (AppEntry) -> Unit,
@@ -80,7 +89,8 @@ fun HomeScreen(
             if (drag.dragged == null) null else drag.target(pagerState.currentPage, grid, rtl)
         }
     }
-    val targetPlace = (target as? DropTarget.Cell)?.place
+    val landing = (target as? DropTarget.Cell)?.let { landingArea(viewModel, it.place) }
+    val haptics = LocalHapticFeedback.current
     TurnPageAtEdge(drag, pagerState, rtl)
 
     Column(
@@ -108,11 +118,25 @@ fun HomeScreen(
         Box(Modifier.weight(1f).fillMaxWidth()) {
             HorizontalPager(
                 state = pagerState,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .pointerInput(viewModel, rtl) {
+                        detectTapGestures(
+                            onLongPress = {
+                                val page = pagerState.currentPage
+                                val items = viewModel.layout
+                                // A widget may let touches through to here.
+                                if (items != null && items.itemAt(drag.homeCell(page, grid, rtl)) == null) {
+                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    viewModel.openWidgets(page)
+                                }
+                            },
+                        )
+                    },
                 userScrollEnabled = drag.dragged == null,
             ) { page ->
                 CellGrid(
-                    viewModel, Container.HOME, page, grid.columns, grid.rows, targetPlace, onLaunch,
+                    viewModel, widgetViews, Container.HOME, page, grid.columns, grid.rows, landing, onLaunch,
                     Modifier.fillMaxSize().padding(horizontal = 12.dp),
                 )
             }
@@ -123,6 +147,9 @@ fun HomeScreen(
                     .padding(horizontal = 12.dp)
                     .onGloballyPositioned { drag.gridBounds = it.boundsInRoot() },
             )
+            viewModel.resizing?.takeIf { it.place.page == pagerState.currentPage }?.let {
+                ResizeFrame(viewModel, it, rtl, Modifier.fillMaxSize().padding(horizontal = 12.dp))
+            }
             if (viewModel.layout?.isEmpty() == true && drag.dragged == null) {
                 Text(
                     text = stringResource(R.string.home_hint),
@@ -136,7 +163,7 @@ fun HomeScreen(
 
         PageDots(pagerState)
         CellGrid(
-            viewModel, Container.DOCK, 0, grid.dockColumns, 1, targetPlace, onLaunch,
+            viewModel, widgetViews, Container.DOCK, 0, grid.dockColumns, 1, landing, onLaunch,
             Modifier
                 .fillMaxWidth()
                 .height(68.dp)
@@ -164,47 +191,56 @@ fun HomeScreen(
     }
 }
 
-/** A page of the home screen, or the dock. */
+private fun landingArea(viewModel: LauncherViewModel, to: Place): Area? {
+    val dragged = viewModel.drag.dragged ?: return null
+    val items = viewModel.layout ?: return null
+    return if (dragged.source != null) {
+        items.landing(dragged.source, to, viewModel.grid)
+    } else {
+        dragged.app?.let { items.add(it, to, viewModel.grid) }?.last()?.area
+    }
+}
+
+/** A page of the home screen, or the dock. [landing] is where a dragged item would go. */
 @Composable
 private fun CellGrid(
     viewModel: LauncherViewModel,
+    widgetViews: WidgetViews,
     container: Container,
     page: Int,
     columns: Int,
     rows: Int,
-    target: Place?,
+    landing: Area?,
     onLaunch: (AppEntry) -> Unit,
     modifier: Modifier,
 ) {
-    val items = viewModel.layout.orEmpty().associateBy { it.place }
+    val items = viewModel.layout.orEmpty()
+        .filter { it.place.container == container && it.place.page == page }
     BoxWithConstraints(modifier) {
-        val cellHeight = maxHeight / rows
-        val showLabels = container == Container.HOME && cellHeight >= MinLabelledCell
-        val iconSize = IconSize.coerceAtMost(cellHeight - 8.dp).coerceAtMost(maxWidth / columns - 8.dp)
-        Column(Modifier.fillMaxSize()) {
-            repeat(rows) { row ->
-                Row(Modifier.weight(1f).fillMaxWidth()) {
-                    repeat(columns) { column ->
-                        val place = Place(container, page, column, row)
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight()
-                                .then(if (place == target) Modifier.dropHighlight() else Modifier),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            items[place]?.let { item ->
-                                key(item.id) {
-                                    HomeCell(viewModel, item, iconSize, showLabels, onLaunch)
-                                }
-                            }
-                        }
+        val cell = DpSize(maxWidth / columns, maxHeight / rows)
+        val showLabels = container == Container.HOME && cell.height >= MinLabelledCell
+        val iconSize = IconSize.coerceAtMost(cell.height - 8.dp).coerceAtMost(cell.width - 8.dp)
+        items.forEach { item ->
+            key(item.id) {
+                Box(Modifier.cellArea(item.area, cell), contentAlignment = Alignment.Center) {
+                    if (item.isWidget) {
+                        WidgetCell(viewModel, widgetViews, item)
+                    } else {
+                        HomeCell(viewModel, item, iconSize, showLabels, onLaunch)
                     }
                 }
             }
         }
+        if (landing != null && landing.place.container == container && landing.place.page == page) {
+            Box(Modifier.cellArea(landing, cell).dropHighlight())
+        }
     }
 }
+
+/** Places content over [area] in a grid with cells of size [cell]. */
+internal fun Modifier.cellArea(area: Area, cell: DpSize): Modifier = this
+    .offset(cell.width * area.place.column, cell.height * area.place.row)
+    .size(cell.width * area.span.columns, cell.height * area.span.rows)
 
 @Composable
 private fun HomeCell(

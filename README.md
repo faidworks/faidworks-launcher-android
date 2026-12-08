@@ -9,12 +9,12 @@ Early development: usable, but many features are still missing.
 - App drawer that updates as apps are installed, removed or changed
 - Search that ignores case and accents and puts the best match first
 - Home screen pages and a dock, arranged by drag and drop
+- Widgets that can be moved and resized
 - Layout stored locally on the device
 - Work profile support (not yet tested on a device)
 
 ## Planned
 
-- [ ] Widgets
 - [ ] Folders, icon packs, grid and icon size settings
 - [ ] Custom gestures, hidden apps, backup and restore
 
@@ -24,6 +24,7 @@ Early development: usable, but many features are still missing.
 2. Swipe up for the app drawer, or tap the search bar to search.
 3. Long-press an app in the drawer and drag it to the home screen or dock.
 4. Drag an icon to move it, to the screen edge to change page, or to **Remove** at the top.
+5. Long-press an empty spot to add a widget. Long-press a widget and let go to resize it.
 
 To switch back, change the default home app in Android's settings.
 
@@ -54,6 +55,7 @@ adb connect <ip>:5555
 Under `app/src/main/java/com/faidworks/launcher/`:
 
 - `apps/`: lists, searches and launches installed apps
+- `widgets/`: finds, binds and hosts widgets
 - `layout/`: home screen layout rules and storage (Room)
 - `ui/`: Compose screens and drag and drop
 

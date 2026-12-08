@@ -1,5 +1,7 @@
 package com.faidworks.launcher
 
+import android.appwidget.AppWidgetProviderInfo
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
@@ -19,6 +21,7 @@ import com.faidworks.launcher.ui.LauncherTheme
 
 class MainActivity : ComponentActivity() {
     private val viewModel: LauncherViewModel by viewModels()
+
     /** False while another app covers the launcher. */
     private var inFront = false
     private var isDefault by mutableStateOf(true)
@@ -26,6 +29,11 @@ class MainActivity : ComponentActivity() {
     // The role prompt needs startActivityForResult; onResume picks up the outcome.
     private val requestHome =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {}
+
+    private val allowWidget =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+            if (it.resultCode == RESULT_OK) setUpWidget() else viewModel.cancelAddingWidget()
+        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Light bar icons throughout: the UI is always dark or directly on the wallpaper.
@@ -39,9 +47,15 @@ class MainActivity : ComponentActivity() {
                     isDefault = isDefault,
                     onSetDefault = { requestHome.launch(requestHomeIntent(this)) },
                     onLaunch = ::launchApp,
+                    onAddWidget = ::addWidget,
                 )
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        viewModel.widgets.startListening()
     }
 
     override fun onResume() {
@@ -60,14 +74,60 @@ class MainActivity : ComponentActivity() {
         super.onStop()
         inFront = false
         viewModel.drag.end()
+        viewModel.widgets.stopListening()
         // Come back to the home screen, but keep the drawer open across a rotation.
-        if (!isChangingConfigurations) viewModel.closeDrawer()
+        if (!isChangingConfigurations) viewModel.showHome()
     }
 
     private fun launchApp(app: AppEntry) {
-        if (!viewModel.repository.launch(app)) {
-            Toast.makeText(this, getString(R.string.launch_failed, app.label), Toast.LENGTH_SHORT)
-                .show()
+        if (!viewModel.repository.launch(app)) toast(getString(R.string.launch_failed, app.label))
+    }
+
+    // Adding a widget takes up to three steps: the user's permission, its setup, then placing it.
+
+    private fun addWidget(info: AppWidgetProviderInfo) {
+        val widget = viewModel.beginAddingWidget(info)
+        if (viewModel.widgets.bind(widget.id, info)) {
+            setUpWidget()
+            return
         }
+        try {
+            allowWidget.launch(viewModel.widgets.bindIntent(widget.id, info))
+        } catch (_: ActivityNotFoundException) {
+            widgetFailed()
+        }
+    }
+
+    private fun setUpWidget() {
+        val widget = viewModel.pendingWidget ?: return
+        if (!viewModel.widgets.needsSetup(widget.info)) {
+            viewModel.finishAddingWidget()
+        } else if (!viewModel.widgets.startSetup(this, widget.id, REQUEST_WIDGET_SETUP)) {
+            widgetFailed()
+        }
+    }
+
+    // The widget host starts the setup screen itself and only supports this older callback.
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (requestCode != REQUEST_WIDGET_SETUP) {
+            @Suppress("DEPRECATION")
+            super.onActivityResult(requestCode, resultCode, data)
+        } else if (resultCode == RESULT_OK) {
+            viewModel.finishAddingWidget()
+        } else {
+            viewModel.cancelAddingWidget()
+        }
+    }
+
+    private fun widgetFailed() {
+        viewModel.cancelAddingWidget()
+        toast(getString(R.string.widget_failed))
+    }
+
+    private fun toast(text: String) = Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
+
+    private companion object {
+        const val REQUEST_WIDGET_SETUP = 1
     }
 }

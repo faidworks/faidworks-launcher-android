@@ -1,5 +1,6 @@
 package com.faidworks.launcher.ui
 
+import android.appwidget.AppWidgetProviderInfo
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -7,15 +8,13 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
@@ -25,6 +24,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.faidworks.launcher.LauncherViewModel
 import com.faidworks.launcher.R
+import com.faidworks.launcher.Screen
 import com.faidworks.launcher.apps.AppEntry
 import com.faidworks.launcher.layout.pageCount
 
@@ -36,25 +36,32 @@ fun LauncherScreen(
     isDefault: Boolean,
     onSetDefault: () -> Unit,
     onLaunch: (AppEntry) -> Unit,
+    onAddWidget: (AppWidgetProviderInfo) -> Unit,
 ) {
     val context = LocalContext.current
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val drag = viewModel.drag
+    val widgetViews = remember(context, viewModel) { WidgetViews(context, viewModel.widgets) }
+    LaunchedEffect(viewModel.layout) {
+        widgetViews.retain(viewModel.layout.orEmpty().mapNotNullTo(HashSet()) { it.widgetId })
+    }
     // Kept here so the page survives opening the drawer. A drag offers one extra, empty page.
     val pagerState = rememberPagerState {
         viewModel.layout.orEmpty().pageCount() + if (drag.dragged != null) 1 else 0
     }
 
-    var handledRequests by remember { mutableIntStateOf(viewModel.firstPageRequests) }
-    LaunchedEffect(viewModel.firstPageRequests) {
-        if (handledRequests != viewModel.firstPageRequests) {
-            handledRequests = viewModel.firstPageRequests
-            pagerState.animateScrollToPage(0)
+    LaunchedEffect(viewModel.requestedPage) {
+        viewModel.requestedPage?.let {
+            pagerState.animateScrollToPage(it)
+            viewModel.onPageShown()
         }
     }
 
     // Back does nothing on a home screen, but must still exit if we are just a normal app.
-    BackHandler(enabled = viewModel.drawerOpen || isDefault) { viewModel.closeDrawer() }
+    BackHandler(
+        enabled = viewModel.screen != Screen.HOME || viewModel.resizing != null || isDefault,
+        onBack = viewModel::showHome,
+    )
 
     fun drop(item: Dragged) {
         when (val target = drag.target(pagerState.currentPage, viewModel.grid, rtl)) {
@@ -72,20 +79,25 @@ fun LauncherScreen(
         with(drag) {
             Modifier
                 .fillMaxSize()
-                .trackDrag(onStart = { viewModel.closeDrawer() }, onDrop = ::drop)
+                .trackDrag(
+                    onStart = { viewModel.showHome() },
+                    onDrop = ::drop,
+                    onHold = { it.source?.let(viewModel::startResizing) },
+                )
         },
     ) {
-        AnimatedVisibility(!viewModel.drawerOpen, enter = fadeIn(), exit = fadeOut()) {
+        AnimatedVisibility(viewModel.screen == Screen.HOME, enter = fadeIn(), exit = fadeOut()) {
             HomeScreen(
                 viewModel = viewModel,
                 pagerState = pagerState,
+                widgetViews = widgetViews,
                 isDefault = isDefault,
                 onSetDefault = onSetDefault,
                 onLaunch = onLaunch,
             )
         }
         AnimatedVisibility(
-            visible = viewModel.drawerOpen,
+            visible = viewModel.screen == Screen.DRAWER,
             enter = slideInVertically { it / 3 } + fadeIn(),
             exit = slideOutVertically { it / 3 } + fadeOut(),
         ) {
@@ -98,23 +110,47 @@ fun LauncherScreen(
                 onLaunch = onLaunch,
                 onLongPress = { drag.pickUp(Dragged(it, source = null)) },
                 onAddToHome = viewModel::addToHome,
-                onClose = viewModel::closeDrawer,
+                onClose = viewModel::showHome,
             )
         }
-        drag.dragged?.let { item ->
-            AppIcon(
-                app = item.app,
-                repository = viewModel.repository,
-                size = IconSize,
-                modifier = Modifier
-                    .align(AbsoluteAlignment.TopLeft)
-                    .graphicsLayer {
-                        translationX = drag.pointer.x - size.width / 2
-                        translationY = drag.pointer.y - size.height / 2
-                        scaleX = 1.2f
-                        scaleY = 1.2f
-                    },
-            )
+        AnimatedVisibility(
+            visible = viewModel.screen == Screen.WIDGETS,
+            enter = slideInVertically { it / 3 } + fadeIn(),
+            exit = slideOutVertically { it / 3 } + fadeOut(),
+        ) {
+            WidgetPicker(viewModel, onPick = onAddWidget)
         }
+        drag.dragged?.let { DraggedItem(viewModel, it, Modifier.align(AbsoluteAlignment.TopLeft)) }
     }
+}
+
+@Composable
+private fun DraggedItem(viewModel: LauncherViewModel, item: Dragged, modifier: Modifier) {
+    val drag = viewModel.drag
+    if (item.source?.isWidget == true) {
+        // Without a picture, the highlighted cells alone show where the widget will go.
+        item.picture?.let {
+            Image(
+                bitmap = it,
+                contentDescription = null,
+                modifier = modifier.graphicsLayer {
+                    translationX = drag.pointer.x - item.grabbedAt.x
+                    translationY = drag.pointer.y - item.grabbedAt.y
+                    alpha = 0.8f
+                },
+            )
+        }
+        return
+    }
+    AppIcon(
+        app = item.app,
+        repository = viewModel.repository,
+        size = IconSize,
+        modifier = modifier.graphicsLayer {
+            translationX = drag.pointer.x - size.width / 2
+            translationY = drag.pointer.y - size.height / 2
+            scaleX = 1.2f
+            scaleY = 1.2f
+        },
+    )
 }

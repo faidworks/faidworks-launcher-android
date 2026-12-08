@@ -6,10 +6,14 @@
     <string name="no_results">No apps found</string>
     <string name="set_default">Set as default launcher</string>
     <string name="launch_failed">Could not open %1$s</string>
-    <string name="home_hint">Long-press an app in the drawer, then drag it here</string>
+    <string name="home_hint">Long-press an app in the drawer, then drag it here.\nLong-press an empty spot to add widgets.</string>
     <string name="remove">Remove</string>
     <string name="cancel">Cancel</string>
     <string name="add_to_home">Add to home screen</string>
     <string name="unavailable">Unavailable</string>
     <string name="no_room">No room here</string>
+    <string name="widgets">Widgets</string>
+    <string name="no_widgets">None of your apps has widgets</string>
+    <string name="widget_size">%1$d × %2$d</string>
+    <string name="widget_failed">Could not add this widget</string>
 </resources>

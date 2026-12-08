@@ -1,6 +1,7 @@
 package com.faidworks.launcher.layout
 
 import android.content.Context
+import androidx.room.AutoMigration
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Insert
@@ -28,7 +29,11 @@ abstract class HomeItemDao {
     protected abstract suspend fun insert(items: List<HomeItem>)
 }
 
-@Database(entities = [HomeItem::class], version = 1)
+@Database(
+    entities = [HomeItem::class],
+    version = 2,
+    autoMigrations = [AutoMigration(from = 1, to = 2)],
+)
 abstract class LauncherDatabase : RoomDatabase() {
     abstract fun homeItems(): HomeItemDao
 
