@@ -4,7 +4,7 @@ Texts and answers for the Play Console. Update them when the app changes what th
 
 | File | Where it goes |
 |---|---|
-| [Privacy policy](../PRIVACY.md) | App content > Privacy policy, as a link |
+| [Privacy policy](../PRIVACY.md) | App content > Privacy policy, as a link. The build also copies it into the app's settings |
 | [Store listing](listing.md) | Main store listing |
 | [Accessibility service](accessibility.md) | App content > accessibility declaration |
 | [Notification access](notification-access.md) | Only if a reviewer asks |

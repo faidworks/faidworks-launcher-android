@@ -90,6 +90,7 @@ fun SettingsScreen(viewModel: LauncherViewModel, onBackUp: () -> Unit, onRestore
                     SettingsPage.GESTURES -> GesturesPage(viewModel)
                     SettingsPage.HAPTICS -> HapticsPage(viewModel)
                     SettingsPage.BACKUP -> BackupPage(onBackUp, onRestore)
+                    SettingsPage.PRIVACY -> PrivacyPolicyPage()
                     SettingsPage.HIDDEN_APPS -> Unit
                 }
             }
@@ -115,6 +116,7 @@ private fun MainPage(viewModel: LauncherViewModel) {
     }
     SettingsCard {
         Link(SettingsPage.BACKUP, R.string.backup_summary)
+        Link(SettingsPage.PRIVACY, R.string.privacy_summary)
     }
 }
 

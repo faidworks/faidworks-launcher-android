@@ -136,4 +136,6 @@
     <string name="haptic_gesture_note">When a swipe or double tap on the home screen does something.</string>
     <string name="haptic_tap">Taps</string>
     <string name="haptic_tap_note">When you tap an app or folder.</string>
+    <string name="privacy_policy">Privacy policy</string>
+    <string name="privacy_summary">What the app uses, and what it does not</string>
 </resources>

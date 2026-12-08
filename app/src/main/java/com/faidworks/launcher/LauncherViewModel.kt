@@ -75,6 +75,7 @@ enum class SettingsPage(@param:StringRes val title: Int, val parent: SettingsPag
     GESTURES(R.string.settings_gestures, MAIN),
     HAPTICS(R.string.settings_haptics, MAIN),
     BACKUP(R.string.settings_backup, MAIN),
+    PRIVACY(R.string.privacy_policy, MAIN),
 }
 
 /** A widget that has an id, but still needs the user's permission or setup. */

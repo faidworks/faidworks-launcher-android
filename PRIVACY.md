@@ -35,7 +35,7 @@ You can withdraw notification access and turn off the accessibility service at a
 
 ## Changes
 
-Changes to this policy are published on this page, with a new date. Earlier versions are in the history of this file.
+The current policy and its earlier versions are [on GitHub](https://github.com/faidworks/faidworks-launcher-android/blob/main/PRIVACY.md). Each change gets a new date, and updates of the app include it.
 
 ## Contact
 

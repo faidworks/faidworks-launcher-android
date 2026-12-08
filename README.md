@@ -38,7 +38,7 @@ Early development: usable, but many features are still missing.
 - **Notifications** (optional): only for the test notification in the settings.
 - **Accessibility service** (optional, off by default): Android requires it to lock the screen by gesture. It does not read the screen.
 
-See the [privacy policy](PRIVACY.md).
+See the [privacy policy](PRIVACY.md), which the app also shows in its settings.
 
 ## Using it
 
