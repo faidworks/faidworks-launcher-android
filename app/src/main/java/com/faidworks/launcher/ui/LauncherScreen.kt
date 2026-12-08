@@ -131,7 +131,10 @@ fun LauncherScreen(
                 // Also shown if the user asked to search, from the home screen or by gesture.
                 showSearch = viewModel.settings.drawerSearch || viewModel.focusSearch,
                 focusSearch = viewModel.focusSearch,
-                workTab = viewModel.settings.workTab,
+                // Counts hidden apps too: the tabs are where the user can show those.
+                showTabs = viewModel.settings.workTab && viewModel.apps.orEmpty().any { it.isWork },
+                showHidden = viewModel.showHidden,
+                onShowHiddenChange = { viewModel.showHidden = it },
                 repository = viewModel.repository,
                 iconSize = viewModel.settings.iconSize,
                 onLaunch = onLaunch,

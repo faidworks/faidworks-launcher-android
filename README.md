@@ -15,7 +15,7 @@ Early development: usable, but many features are still missing.
 - App shortcuts, hide, app info and uninstall from the menu of each icon
 - Icon packs, adjustable grid and icon size
 - Gestures: swipe up, swipe down and double tap
-- Hidden apps
+- Hidden apps, which a long press on a drawer tab shows until the drawer closes
 - Backup and restore to a file
 - Layout stored locally on the device
 - Work profile support, with an optional separate drawer tab

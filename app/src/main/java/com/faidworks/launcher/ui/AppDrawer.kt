@@ -1,9 +1,12 @@
 package com.faidworks.launcher.ui
 
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -17,17 +20,22 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -38,6 +46,9 @@ import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -55,7 +66,9 @@ fun AppDrawer(
     onQueryChange: (String) -> Unit,
     showSearch: Boolean,
     focusSearch: Boolean,
-    workTab: Boolean,
+    showTabs: Boolean,
+    showHidden: Boolean,
+    onShowHiddenChange: (Boolean) -> Unit,
     repository: AppRepository,
     iconSize: Dp,
     onLaunch: (AppEntry) -> Unit,
@@ -123,8 +136,8 @@ fun AppDrawer(
             // A search covers both profiles, so the tabs only show without one.
             val (workApps, personalApps) =
                 remember(apps) { apps.orEmpty().partition { it.isWork } }
-            if (workTab && query.isBlank() && workApps.isNotEmpty()) {
-                DrawerTabs(pagerState)
+            if (showTabs && query.isBlank()) {
+                DrawerTabs(pagerState, showHidden, onShowHiddenChange)
                 HorizontalPager(pagerState, Modifier.fillMaxSize()) { page ->
                     grid(if (page == 0) personalApps else workApps, if (page == 0) gridState else workGridState)
                 }
@@ -136,15 +149,61 @@ fun AppDrawer(
 }
 
 @Composable
-private fun DrawerTabs(pagerState: PagerState) {
+private fun DrawerTabs(
+    pagerState: PagerState,
+    showHidden: Boolean,
+    onShowHiddenChange: (Boolean) -> Unit,
+) {
     val scope = rememberCoroutineScope()
     PrimaryTabRow(selectedTabIndex = pagerState.currentPage, containerColor = Color.Transparent) {
         listOf(R.string.tab_personal, R.string.tab_work).forEachIndexed { page, label ->
-            Tab(
+            DrawerTab(
+                label = stringResource(label),
                 selected = pagerState.currentPage == page,
                 onClick = { scope.launch { pagerState.animateScrollToPage(page) } },
-                text = { Text(stringResource(label)) },
-                unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                showHidden = showHidden,
+                onShowHiddenChange = onShowHiddenChange,
+            )
+        }
+    }
+}
+
+/** Like a Material tab, which does not support a long press. */
+@Composable
+private fun DrawerTab(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    showHidden: Boolean,
+    onShowHiddenChange: (Boolean) -> Unit,
+) {
+    var menuOpen by remember { mutableStateOf(false) }
+    Box(
+        modifier = Modifier
+            .height(48.dp)
+            .semantics { this.selected = selected }
+            .combinedClickable(
+                role = Role.Tab,
+                onLongClickLabel = stringResource(R.string.tab_options),
+                onLongClick = { menuOpen = true },
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            color = MaterialTheme.colorScheme.run { if (selected) primary else onSurfaceVariant },
+            style = MaterialTheme.typography.titleSmall,
+        )
+        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+            DropdownMenuItem(
+                text = {
+                    Text(stringResource(if (showHidden) R.string.stop_showing_hidden else R.string.show_hidden))
+                },
+                onClick = {
+                    menuOpen = false
+                    onShowHiddenChange(!showHidden)
+                },
             )
         }
     }

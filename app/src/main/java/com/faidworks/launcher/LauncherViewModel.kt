@@ -67,8 +67,11 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     var query by mutableStateOf("")
     val results: List<AppEntry>? by derivedStateOf {
-        apps?.let { all -> searchApps(all.filterNot(::isHidden), query) }
+        apps?.let { all -> searchApps(if (showHidden) all else all.filterNot(::isHidden), query) }
     }
+
+    /** Whether the drawer includes hidden apps. Lasts until the drawer is opened again. */
+    var showHidden by mutableStateOf(false)
 
     private val settingsRepository = (application as LauncherApp).settings
     var settings by mutableStateOf(LauncherSettings())
@@ -147,6 +150,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     fun openDrawer(search: Boolean) {
         query = ""
         focusSearch = search
+        showHidden = false
         dismissHint()
         show(Screen.DRAWER)
     }
