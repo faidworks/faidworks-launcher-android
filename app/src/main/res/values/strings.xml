@@ -120,4 +120,15 @@
     <string name="delete_folder">Delete folder, keep apps</string>
     <string name="folders_first">Folders first</string>
     <string name="folders_first_note">Turn off to show folders after the apps.</string>
+    <string name="settings_haptics">Haptics</string>
+    <string name="haptics_summary">Vibration for long presses, dragging, gestures, taps</string>
+    <string name="haptics_note">The strength is set in Android’s settings, under vibration. If touch feedback is off there, nothing here vibrates.</string>
+    <string name="haptic_long_press">Long press</string>
+    <string name="haptic_long_press_note">When you pick up an icon or open a menu.</string>
+    <string name="haptic_drag">Dragging</string>
+    <string name="haptic_drag_note">A tick for each new spot, and when you drop something or resize a widget.</string>
+    <string name="haptic_gesture">Gestures</string>
+    <string name="haptic_gesture_note">When a swipe or double tap on the home screen does something.</string>
+    <string name="haptic_tap">Taps</string>
+    <string name="haptic_tap_note">When you tap an app or folder.</string>
 </resources>

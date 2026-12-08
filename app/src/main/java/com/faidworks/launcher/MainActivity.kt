@@ -26,6 +26,7 @@ import com.faidworks.launcher.gestures.StatusBar
 import com.faidworks.launcher.notifications.NotificationDotService
 import com.faidworks.launcher.ui.LauncherScreen
 import com.faidworks.launcher.ui.LauncherTheme
+import com.faidworks.launcher.ui.ProvideHaptics
 import com.faidworks.launcher.widgets.backgroundStartOptions
 import kotlinx.coroutines.launch
 
@@ -71,24 +72,26 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent {
             LauncherTheme {
-                LauncherScreen(
-                    viewModel = viewModel,
-                    isDefault = isDefault,
-                    onSetDefault = { if (!openHomeSettings(this)) toast(getString(R.string.action_failed)) },
-                    onLaunch = ::launchApp,
-                    onShortcut = {
-                        if (!viewModel.repository.launch(it)) {
-                            toast(getString(R.string.launch_failed, it.label))
-                        }
-                    },
-                    onAppInfo = { viewModel.repository.openAppInfo(it) },
-                    onUninstall = { startActivity(viewModel.repository.uninstallIntent(it)) },
-                    onAddWidget = ::addWidget,
-                    onGesture = ::onGesture,
-                    onPrivateSettings = ::openPrivateSpaceSettings,
-                    onBackUp = { createBackup.launch(BACKUP_NAME) },
-                    onRestore = { openBackup.launch(arrayOf("*/*")) },
-                )
+                ProvideHaptics(viewModel) {
+                    LauncherScreen(
+                        viewModel = viewModel,
+                        isDefault = isDefault,
+                        onSetDefault = { if (!openHomeSettings(this)) toast(getString(R.string.action_failed)) },
+                        onLaunch = ::launchApp,
+                        onShortcut = {
+                            if (!viewModel.repository.launch(it)) {
+                                toast(getString(R.string.launch_failed, it.label))
+                            }
+                        },
+                        onAppInfo = { viewModel.repository.openAppInfo(it) },
+                        onUninstall = { startActivity(viewModel.repository.uninstallIntent(it)) },
+                        onAddWidget = ::addWidget,
+                        onGesture = ::onGesture,
+                        onPrivateSettings = ::openPrivateSpaceSettings,
+                        onBackUp = { createBackup.launch(BACKUP_NAME) },
+                        onRestore = { openBackup.launch(arrayOf("*/*")) },
+                    )
+                }
             }
         }
     }

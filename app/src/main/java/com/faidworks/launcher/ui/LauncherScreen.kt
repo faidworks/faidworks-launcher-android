@@ -32,6 +32,7 @@ import com.faidworks.launcher.Screen
 import com.faidworks.launcher.apps.AppEntry
 import com.faidworks.launcher.apps.AppShortcut
 import com.faidworks.launcher.gestures.Gesture
+import com.faidworks.launcher.gestures.GestureAction
 import com.faidworks.launcher.layout.pageCount
 import kotlinx.coroutines.launch
 
@@ -56,6 +57,7 @@ fun LauncherScreen(
     val scope = rememberCoroutineScope()
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val shortcutIconPx = with(LocalDensity.current) { 24.dp.roundToPx() }
+    val haptics = LocalHaptics.current
     val drag = viewModel.drag
     val widgetViews = remember(context, viewModel) { WidgetViews(context, viewModel.widgets) }
     LaunchedEffect(viewModel.layout) {
@@ -88,8 +90,13 @@ fun LauncherScreen(
 
     fun drop(item: Dragged) {
         // Dropped inside the folder, which already shows it in its new position.
-        if (viewModel.openFolder != null) return
-        when (val target = drag.target(pagerState.currentPage, viewModel.grid, rtl)) {
+        if (viewModel.openFolder != null) {
+            haptics.drop()
+            return
+        }
+        val target = drag.target(pagerState.currentPage, viewModel.grid, rtl)
+        if (target != null) haptics.drop()
+        when (target) {
             is DropTarget.Cell -> {
                 val partner = viewModel.folderPartner(item, target)
                 when {
@@ -123,7 +130,11 @@ fun LauncherScreen(
                 widgetViews = widgetViews,
                 isDefault = isDefault,
                 onSetDefault = onSetDefault,
-                onGesture = onGesture,
+                onGesture = {
+                    val action = viewModel.settings.gestures[it]
+                    if (action != null && action != GestureAction.NONE) haptics.gesture()
+                    onGesture(it)
+                },
                 onLaunch = onLaunch,
             )
         }

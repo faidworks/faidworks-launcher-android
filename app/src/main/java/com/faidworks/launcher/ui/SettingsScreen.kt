@@ -56,6 +56,7 @@ import com.faidworks.launcher.gestures.GestureAction
 import com.faidworks.launcher.gestures.LockScreenService
 import com.faidworks.launcher.notifications.NotificationDotService
 import com.faidworks.launcher.notifications.TestNotification
+import com.faidworks.launcher.settings.HapticEvent
 import com.faidworks.launcher.settings.LauncherSettings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -87,6 +88,7 @@ fun SettingsScreen(viewModel: LauncherViewModel, onBackUp: () -> Unit, onRestore
                     SettingsPage.DRAWER -> DrawerPage(viewModel)
                     SettingsPage.ICONS -> IconsPage(viewModel)
                     SettingsPage.GESTURES -> GesturesPage(viewModel)
+                    SettingsPage.HAPTICS -> HapticsPage(viewModel)
                     SettingsPage.BACKUP -> BackupPage(onBackUp, onRestore)
                     SettingsPage.HIDDEN_APPS -> Unit
                 }
@@ -109,6 +111,7 @@ private fun MainPage(viewModel: LauncherViewModel) {
     SettingsCard {
         Link(SettingsPage.ICONS, R.string.icons_summary)
         Link(SettingsPage.GESTURES, R.string.gestures_summary)
+        Link(SettingsPage.HAPTICS, R.string.haptics_summary)
     }
     SettingsCard {
         Link(SettingsPage.BACKUP, R.string.backup_summary)
@@ -267,6 +270,27 @@ private fun TestNotificationSetting() {
     ClickableSetting(stringResource(R.string.send_test)) {
         TestNotification.missingPermission(context)?.let(askPermission::launch) ?: send()
     }
+}
+
+@Composable
+private fun HapticsPage(viewModel: LauncherViewModel) {
+    val settings = viewModel.settings
+    SettingsCard {
+        HapticEvent.entries.forEach { event ->
+            SwitchSetting(
+                stringResource(event.title), event in settings.haptics, note = stringResource(event.note),
+            ) {
+                val changed = if (it) settings.haptics + event else settings.haptics - event
+                viewModel.changeSettings(settings.copy(haptics = changed))
+            }
+        }
+    }
+    Text(
+        text = stringResource(R.string.haptics_note),
+        modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = MaterialTheme.typography.bodyMedium,
+    )
 }
 
 @Composable

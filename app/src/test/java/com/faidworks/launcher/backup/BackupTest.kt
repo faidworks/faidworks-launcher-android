@@ -7,6 +7,7 @@ import com.faidworks.launcher.layout.Container
 import com.faidworks.launcher.layout.GridSpec
 import com.faidworks.launcher.layout.HomeItem
 import com.faidworks.launcher.layout.Place
+import com.faidworks.launcher.settings.HapticEvent
 import com.faidworks.launcher.settings.LauncherSettings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
@@ -27,6 +28,7 @@ class BackupTest {
             Gesture.SWIPE_DOWN to GestureAction.NONE,
             Gesture.DOUBLE_TAP to GestureAction.LOCK_SCREEN,
         ),
+        haptics = setOf(HapticEvent.TAP),
         hiddenApps = setOf("a/b#0", "c/d#10"),
         drawerFolders = listOf(DrawerFolder(2, "Games", setOf("e/f#0", "g/h#10")), DrawerFolder(1, "", setOf("i/j#0"))),
         foldersFirst = false,

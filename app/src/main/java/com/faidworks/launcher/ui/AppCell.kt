@@ -64,13 +64,17 @@ fun IconCell(
     labelStyle: TextStyle = MaterialTheme.typography.labelMedium,
     icon: @Composable () -> Unit,
 ) {
+    val haptics = LocalHaptics.current
     Column(
         modifier = modifier
             // Unbounded, because clipping a ripple to the cell would cost every cell a layer.
             .combinedClickable(
                 interactionSource = null,
                 indication = CellRipple,
-                onClick = onClick,
+                onClick = {
+                    haptics.tap()
+                    onClick()
+                },
                 onLongClick = onLongClick,
             )
             .semantics {

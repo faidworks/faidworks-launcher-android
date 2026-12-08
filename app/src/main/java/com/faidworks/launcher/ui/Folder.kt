@@ -197,6 +197,7 @@ private class FolderBounds {
 private fun DragInFolder(viewModel: LauncherViewModel, gridState: LazyGridState, bounds: FolderBounds) {
     val drag = viewModel.drag
     val dragged = drag.dragged?.source
+    val haptics = LocalHaptics.current
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val density = LocalDensity.current
     LaunchedEffect(dragged?.id) {
@@ -222,6 +223,7 @@ private fun DragInFolder(viewModel: LauncherViewModel, gridState: LazyGridState,
                     gridState.firstVisibleItemIndex, gridState.firstVisibleItemScrollOffset,
                 )
                 viewModel.moveInFolder(dragged, position)
+                haptics.step()
             }
         }
     }

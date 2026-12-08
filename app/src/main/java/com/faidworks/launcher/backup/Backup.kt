@@ -7,6 +7,7 @@ import com.faidworks.launcher.layout.Container
 import com.faidworks.launcher.layout.GridSpec
 import com.faidworks.launcher.layout.HomeItem
 import com.faidworks.launcher.layout.Place
+import com.faidworks.launcher.settings.HapticEvent
 import com.faidworks.launcher.settings.LauncherSettings
 import org.json.JSONArray
 import org.json.JSONException
@@ -47,6 +48,7 @@ fun Backup.toJson(): String {
         .putOpt("drawerRows", settings.drawerRows)
         .putOpt("dockSpacing", settings.dockSpacing)
         .putOpt("drawerSpacing", settings.drawerSpacing)
+        .put("haptics", JSONArray(settings.haptics.map { it.name }))
         .put("hiddenApps", JSONArray(settings.hiddenApps.sorted()))
         .put("drawerFolders", settings.drawerFolders.toJson())
     val itemsJson = JSONArray()
@@ -95,6 +97,7 @@ private fun parseSettings(json: JSONObject): LauncherSettings {
     val default = LauncherSettings()
     val gestures = json.optJSONObject("gestures") ?: JSONObject()
     val hidden = json.optJSONArray("hiddenApps") ?: JSONArray()
+    val haptics = json.optJSONArray("haptics")
     val iconPercent = json.optInt("iconPercent", default.iconPercent)
     return LauncherSettings(
         grid = GridSpec(json.getInt("columns"), json.getInt("rows"), json.getInt("dockColumns")),
@@ -109,6 +112,8 @@ private fun parseSettings(json: JSONObject): LauncherSettings {
         gestures = default.gestures.mapValues { (gesture, fallback) ->
             GestureAction.named(gestures.optString(gesture.name)) ?: fallback
         },
+        haptics = haptics?.let { names -> HapticEvent.named(List(names.length()) { names.getString(it) }) }
+            ?: default.haptics,
         hiddenApps = List(hidden.length()) { hidden.getString(it) }.toSet(),
         drawerFolders = json.optJSONArray("drawerFolders")?.let(::parseDrawerFolders).orEmpty(),
         foldersFirst = json.optBoolean("foldersFirst", default.foldersFirst),

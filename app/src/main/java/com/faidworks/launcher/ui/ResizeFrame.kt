@@ -66,6 +66,7 @@ fun ResizeFrame(
 private fun Handle(
     viewModel: LauncherViewModel, item: HomeItem, edge: Edge, rtl: Boolean, modifier: Modifier,
 ) {
+    val haptics = LocalHaptics.current
     val currentItem by rememberUpdatedState(item)
     Box(
         modifier = modifier
@@ -75,7 +76,9 @@ private fun Handle(
                     change.consume()
                     val drag = viewModel.drag
                     val line = lineAt(edge, drag.gridBounds, viewModel.grid, drag.pointer, rtl)
+                    val before = viewModel.layout
                     viewModel.resize(currentItem, edge, line)
+                    if (viewModel.layout != before) haptics.step()
                 }
             },
         contentAlignment = Alignment.Center,

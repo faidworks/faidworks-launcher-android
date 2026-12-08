@@ -45,6 +45,7 @@ data class LauncherSettings(
     /** Whether to show apps that support it in the colors of the wallpaper. */
     val themedIcons: Boolean = false,
     val gestures: Map<Gesture, GestureAction> = DefaultGestures,
+    val haptics: Set<HapticEvent> = HapticEvent.Default,
     /** Keys of apps to leave out of the drawer. */
     val hiddenApps: Set<String> = emptySet(),
     val drawerFolders: List<DrawerFolder> = emptyList(),
@@ -145,6 +146,7 @@ class SettingsRepository(private val context: Context) {
             it.putOrRemove(ICON_PACK, settings.iconPack)
             it[THEMED_ICONS] = settings.themedIcons
             settings.gestures.forEach { (gesture, action) -> it[gesture.key] = action.name }
+            it[HAPTICS] = settings.haptics.mapTo(HashSet()) { event -> event.name }
             it[HIDDEN_APPS] = settings.hiddenApps
             it[DRAWER_FOLDERS] = settings.drawerFolders.toJson().toString()
             it[FOLDERS_FIRST] = settings.foldersFirst
@@ -183,6 +185,7 @@ class SettingsRepository(private val context: Context) {
             gestures = default.gestures.mapValues { (gesture, fallback) ->
                 GestureAction.named(this[gesture.key]) ?: fallback
             },
+            haptics = this[HAPTICS]?.let(HapticEvent::named) ?: default.haptics,
             hiddenApps = this[HIDDEN_APPS].orEmpty(),
             drawerFolders = this[DRAWER_FOLDERS]?.let(::readFolders).orEmpty(),
             foldersFirst = this[FOLDERS_FIRST] ?: default.foldersFirst,
@@ -217,6 +220,7 @@ class SettingsRepository(private val context: Context) {
         val SHOW_DOCK = booleanPreferencesKey("show_dock")
         val ICON_PACK = stringPreferencesKey("icon_pack")
         val THEMED_ICONS = booleanPreferencesKey("themed_icons")
+        val HAPTICS = stringSetPreferencesKey("haptics")
         val HIDDEN_APPS = stringSetPreferencesKey("hidden_apps")
         val DRAWER_FOLDERS = stringPreferencesKey("drawer_folders")
         val FOLDERS_FIRST = booleanPreferencesKey("folders_first")

@@ -73,6 +73,7 @@ enum class SettingsPage(@param:StringRes val title: Int, val parent: SettingsPag
     HIDDEN_APPS(R.string.hidden_apps, DRAWER),
     ICONS(R.string.card_icons, MAIN),
     GESTURES(R.string.settings_gestures, MAIN),
+    HAPTICS(R.string.settings_haptics, MAIN),
     BACKUP(R.string.settings_backup, MAIN),
 }
 

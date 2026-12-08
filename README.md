@@ -17,6 +17,7 @@ Early development: usable, but many features are still missing.
 - App shortcuts, hide, app info and uninstall from the menu of each icon
 - Themed icons, icon packs, adjustable icon sizes, spacing and grids for the home screen and drawer
 - Gestures: swipe up, swipe down and double tap, for example to hide the dock or lock the screen
+- Haptics for long presses, dragging, gestures and taps, each of which can be turned off
 - Hidden apps, which a long press on a drawer tab shows until the drawer closes
 - Backup and restore to a file
 - Layout stored locally on the device

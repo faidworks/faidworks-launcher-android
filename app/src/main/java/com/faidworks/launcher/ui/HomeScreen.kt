@@ -40,7 +40,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,7 +59,6 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
@@ -112,7 +113,8 @@ fun HomeScreen(
         }
     }
     val landing = (target as? DropTarget.Cell)?.let { landingAt(viewModel, it) }
-    val haptics = LocalHapticFeedback.current
+    val haptics = LocalHaptics.current
+    StepHaptics(spot = landing ?: target?.takeIf { it == DropTarget.Remove }, haptics)
     TurnPageAtEdge(drag, pagerState, rtl)
 
     Column(
@@ -418,6 +420,16 @@ private fun PageDots(pagerState: PagerState) {
                 Box(Modifier.size(6.dp).background(Color.White.copy(alpha = alpha), CircleShape))
             }
         }
+    }
+}
+
+/** Ticks when a dragged item gets to another [spot], but not for the first one, where it starts. */
+@Composable
+private fun StepHaptics(spot: Any?, haptics: Haptics) {
+    var last by remember { mutableStateOf<Any?>(null) }
+    LaunchedEffect(spot) {
+        if (spot != null && last != null) haptics.step()
+        last = spot
     }
 }
 
