@@ -171,13 +171,6 @@ fun LauncherScreen(
         ) {
             SettingsScreen(viewModel, onBackUp, onRestore)
         }
-        AnimatedVisibility(
-            visible = viewModel.screen == Screen.HIDDEN_APPS,
-            enter = fadeIn(),
-            exit = fadeOut(),
-        ) {
-            HiddenAppsScreen(viewModel)
-        }
         if (viewModel.askForLockAccess) LockAccessDialog(onClose = { viewModel.askForLockAccess = false })
         viewModel.openFolder?.let { FolderPopup(viewModel, it, onLaunch) }
         viewModel.appMenu?.let {

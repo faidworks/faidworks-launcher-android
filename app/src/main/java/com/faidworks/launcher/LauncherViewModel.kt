@@ -5,6 +5,7 @@ import android.appwidget.AppWidgetProviderInfo
 import android.content.ComponentName
 import android.net.Uri
 import android.util.Log
+import androidx.annotation.StringRes
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,7 +49,19 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-enum class Screen { HOME, DRAWER, WIDGETS, SETTINGS, HIDDEN_APPS }
+enum class Screen { HOME, DRAWER, WIDGETS, SETTINGS }
+
+/** A page of the settings. Back leads to its [parent]. */
+enum class SettingsPage(@param:StringRes val title: Int, val parent: SettingsPage?) {
+    MAIN(R.string.settings, parent = null),
+    HOME(R.string.settings_home, MAIN),
+    DOCK(R.string.settings_dock, MAIN),
+    DRAWER(R.string.action_drawer, MAIN),
+    HIDDEN_APPS(R.string.hidden_apps, DRAWER),
+    ICON_PACK(R.string.icon_pack, MAIN),
+    GESTURES(R.string.settings_gestures, MAIN),
+    BACKUP(R.string.settings_backup, MAIN),
+}
 
 /** A widget that has an id, but still needs the user's permission or setup. */
 class PendingWidget(val id: Int, val info: AppWidgetProviderInfo, val span: Span, val page: Int)
@@ -104,6 +117,9 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     var screen by mutableStateOf(Screen.HOME)
         private set
+
+    /** The page that shows while [screen] is [Screen.SETTINGS]. */
+    var settingsPage by mutableStateOf(SettingsPage.MAIN)
 
     /** True if the drawer was opened to search, so the keyboard should show at once. */
     var focusSearch by mutableStateOf(false)
@@ -219,15 +235,19 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     /** Opens the widget picker, to add a widget to the page that the menu was opened on. */
     fun openWidgets() = show(Screen.WIDGETS)
 
-    fun openSettings() = show(Screen.SETTINGS)
+    fun openSettings() {
+        settingsPage = SettingsPage.MAIN
+        show(Screen.SETTINGS)
+    }
 
     fun openFolder(folder: HomeItem) {
         openFolderId = folder.id
     }
 
-    fun openHiddenApps() = show(Screen.HIDDEN_APPS)
-
-    fun onBack() = if (screen == Screen.HIDDEN_APPS) openSettings() else showHome()
+    fun onBack() {
+        val parent = settingsPage.parent
+        if (screen == Screen.SETTINGS && parent != null) settingsPage = parent else showHome()
+    }
 
     /** Closes whatever is in front of the plain home screen. */
     fun showHome() = show(Screen.HOME)
