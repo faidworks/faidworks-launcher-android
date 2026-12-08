@@ -78,6 +78,5 @@
     <string name="unhide_app">Show in app drawer</string>
     <string name="app_hidden">%1$s is hidden. To undo, open Launcher settings &gt; Hidden apps.</string>
     <string name="tab_options">Options</string>
-    <string name="show_hidden">Temporarily show hidden apps</string>
-    <string name="stop_showing_hidden">Stop showing hidden apps</string>
+    <string name="show_hidden">Show hidden</string>
 </resources>
