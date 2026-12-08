@@ -15,6 +15,7 @@ class BackupTest {
     private val settings = LauncherSettings(
         grid = GridSpec(5, 6, 3),
         iconPercent = 120,
+        dockIconPercent = 60,
         showLabels = false,
         iconPack = "com.pack",
         gestures = mapOf(
@@ -26,6 +27,7 @@ class BackupTest {
         workTab = false,
         homeSearch = false,
         drawerSearch = false,
+        drawerLabels = false,
         drawerColumns = 6,
         drawerRows = 7,
     )
@@ -56,6 +58,12 @@ class BackupTest {
         assertEquals(130, result.iconPercent)
         assertEquals(3, result.drawerColumns)
         assertEquals(10, result.drawerRows)
+    }
+
+    @Test
+    fun usesIconSizeForDockInOlderBackups() {
+        val json = Backup(settings, items).toJson().lines().filterNot { "dockIconPercent" in it }
+        assertEquals(120, parseBackup(json.joinToString("\n")).settings.dockIconPercent)
     }
 
     @Test

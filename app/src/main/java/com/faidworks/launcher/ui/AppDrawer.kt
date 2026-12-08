@@ -90,6 +90,7 @@ fun AppDrawer(
     iconSize: Dp,
     columns: Int?,
     rows: Int?,
+    showLabels: Boolean,
     onLaunch: (AppEntry) -> Unit,
     onLongPress: (AppEntry) -> Unit,
     onAddToHome: (AppEntry) -> Unit,
@@ -107,7 +108,7 @@ fun AppDrawer(
 
     val grid = @Composable { shown: List<AppEntry>, state: LazyGridState ->
         AppGrid(
-            shown, state, repository, iconSize, columns, rows, onLaunch, onLongPress, onAddToHome,
+            shown, state, repository, iconSize, columns, rows, showLabels, onLaunch, onLongPress, onAddToHome,
             Modifier.nestedScroll(closeOnPull),
         )
     }
@@ -263,6 +264,7 @@ private fun AppGrid(
     iconSize: Dp,
     columns: Int?,
     rows: Int?,
+    showLabels: Boolean,
     onLaunch: (AppEntry) -> Unit,
     onLongPress: (AppEntry) -> Unit,
     onAddToHome: (AppEntry) -> Unit,
@@ -272,7 +274,11 @@ private fun AppGrid(
     val density = LocalDensity.current
     BoxWithConstraints(modifier) {
         // Everything in a cell except the icon: see IconCell.
-        val labelHeight = with(density) { MaterialTheme.typography.labelMedium.lineHeight.toDp() } + 6.dp
+        val labelHeight = if (showLabels) {
+            with(density) { MaterialTheme.typography.labelMedium.lineHeight.toDp() } + 6.dp
+        } else {
+            0.dp
+        }
         val cellPadding = 8.dp
         val rowHeight = rows?.let {
             // The rows keep their height when the keyboard covers some of them.
@@ -310,6 +316,7 @@ private fun AppGrid(
                     actionLabel = addToHome,
                     onAction = { onAddToHome(app) },
                     modifier = cellModifier,
+                    showLabel = showLabels,
                 ) {
                     AppIcon(app, repository, shownSize, loadSize = iconSize)
                 }

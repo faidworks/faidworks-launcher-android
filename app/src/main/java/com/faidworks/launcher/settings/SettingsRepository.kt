@@ -27,6 +27,7 @@ import kotlinx.coroutines.launch
 data class LauncherSettings(
     val grid: GridSpec = GridSpec(),
     val iconPercent: Int = 100,
+    val dockIconPercent: Int = 100,
     val showLabels: Boolean = true,
     /** Package name of the icon pack. Null for the apps' own icons. */
     val iconPack: String? = null,
@@ -37,6 +38,7 @@ data class LauncherSettings(
     val workTab: Boolean = true,
     val homeSearch: Boolean = true,
     val drawerSearch: Boolean = true,
+    val drawerLabels: Boolean = true,
     /** Null to fit as many as the icon size allows. */
     val drawerColumns: Int? = null,
     /** How many rows of the drawer fit on the screen. Null to space them by icon size. */
@@ -52,6 +54,7 @@ data class LauncherSettings(
             dockColumns = grid.dockColumns.coerceIn(DockColumns),
         ),
         iconPercent = iconPercent.coerceIn(IconPercent),
+        dockIconPercent = dockIconPercent.coerceIn(DockIconPercent),
         drawerColumns = drawerColumns?.coerceIn(DrawerColumns),
         drawerRows = drawerRows?.coerceIn(DrawerRows),
     )
@@ -63,6 +66,7 @@ data class LauncherSettings(
         val DrawerColumns = 3..8
         val DrawerRows = 3..10
         val IconPercent = 70..130
+        val DockIconPercent = 50..150
     }
 }
 
@@ -107,6 +111,7 @@ class SettingsRepository(private val context: Context) {
             it[ROWS] = settings.grid.rows
             it[DOCK_COLUMNS] = settings.grid.dockColumns
             it[ICON_PERCENT] = settings.iconPercent
+            it[DOCK_ICON_PERCENT] = settings.dockIconPercent
             it[SHOW_LABELS] = settings.showLabels
             it.putOrRemove(ICON_PACK, settings.iconPack)
             settings.gestures.forEach { (gesture, action) -> it[gesture.key] = action.name }
@@ -114,6 +119,7 @@ class SettingsRepository(private val context: Context) {
             it[WORK_TAB] = settings.workTab
             it[HOME_SEARCH] = settings.homeSearch
             it[DRAWER_SEARCH] = settings.drawerSearch
+            it[DRAWER_LABELS] = settings.drawerLabels
             it[SHOW_HINT] = settings.showHint
             it.putOrRemove(DRAWER_COLUMNS, settings.drawerColumns)
             it.putOrRemove(DRAWER_ROWS, settings.drawerRows)
@@ -133,6 +139,8 @@ class SettingsRepository(private val context: Context) {
                 dockColumns = this[DOCK_COLUMNS] ?: default.grid.dockColumns,
             ),
             iconPercent = this[ICON_PERCENT] ?: default.iconPercent,
+            // The dock used to share the size of the other icons.
+            dockIconPercent = this[DOCK_ICON_PERCENT] ?: this[ICON_PERCENT] ?: default.dockIconPercent,
             showLabels = this[SHOW_LABELS] ?: default.showLabels,
             iconPack = this[ICON_PACK],
             gestures = default.gestures.mapValues { (gesture, fallback) ->
@@ -142,6 +150,7 @@ class SettingsRepository(private val context: Context) {
             workTab = this[WORK_TAB] ?: default.workTab,
             homeSearch = this[HOME_SEARCH] ?: default.homeSearch,
             drawerSearch = this[DRAWER_SEARCH] ?: default.drawerSearch,
+            drawerLabels = this[DRAWER_LABELS] ?: default.drawerLabels,
             showHint = this[SHOW_HINT] ?: default.showHint,
             drawerColumns = this[DRAWER_COLUMNS],
             drawerRows = this[DRAWER_ROWS],
@@ -154,12 +163,14 @@ class SettingsRepository(private val context: Context) {
         val ROWS = intPreferencesKey("rows")
         val DOCK_COLUMNS = intPreferencesKey("dock_columns")
         val ICON_PERCENT = intPreferencesKey("icon_percent")
+        val DOCK_ICON_PERCENT = intPreferencesKey("dock_icon_percent")
         val SHOW_LABELS = booleanPreferencesKey("show_labels")
         val ICON_PACK = stringPreferencesKey("icon_pack")
         val HIDDEN_APPS = stringSetPreferencesKey("hidden_apps")
         val WORK_TAB = booleanPreferencesKey("work_tab")
         val HOME_SEARCH = booleanPreferencesKey("home_search")
         val DRAWER_SEARCH = booleanPreferencesKey("drawer_search")
+        val DRAWER_LABELS = booleanPreferencesKey("drawer_labels")
         val DRAWER_COLUMNS = intPreferencesKey("drawer_columns")
         val DRAWER_ROWS = intPreferencesKey("drawer_rows")
         val SHOW_HINT = booleanPreferencesKey("show_hint")

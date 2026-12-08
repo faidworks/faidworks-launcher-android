@@ -29,12 +29,14 @@ fun Backup.toJson(): String {
         .put("rows", settings.grid.rows)
         .put("dockColumns", settings.grid.dockColumns)
         .put("iconPercent", settings.iconPercent)
+        .put("dockIconPercent", settings.dockIconPercent)
         .put("showLabels", settings.showLabels)
         .putOpt("iconPack", settings.iconPack)
         .put("gestures", gestures)
         .put("workTab", settings.workTab)
         .put("homeSearch", settings.homeSearch)
         .put("drawerSearch", settings.drawerSearch)
+        .put("drawerLabels", settings.drawerLabels)
         .putOpt("drawerColumns", settings.drawerColumns)
         .putOpt("drawerRows", settings.drawerRows)
         .put("hiddenApps", JSONArray(settings.hiddenApps.sorted()))
@@ -84,9 +86,12 @@ private fun parseSettings(json: JSONObject): LauncherSettings {
     val default = LauncherSettings()
     val gestures = json.optJSONObject("gestures") ?: JSONObject()
     val hidden = json.optJSONArray("hiddenApps") ?: JSONArray()
+    val iconPercent = json.optInt("iconPercent", default.iconPercent)
     return LauncherSettings(
         grid = GridSpec(json.getInt("columns"), json.getInt("rows"), json.getInt("dockColumns")),
-        iconPercent = json.optInt("iconPercent", default.iconPercent),
+        iconPercent = iconPercent,
+        // Older backups have one size for all icons.
+        dockIconPercent = json.optInt("dockIconPercent", iconPercent),
         showLabels = json.optBoolean("showLabels", default.showLabels),
         iconPack = json.optString("iconPack").ifEmpty { null },
         gestures = default.gestures.mapValues { (gesture, fallback) ->
@@ -96,6 +101,7 @@ private fun parseSettings(json: JSONObject): LauncherSettings {
         workTab = json.optBoolean("workTab", default.workTab),
         homeSearch = json.optBoolean("homeSearch", default.homeSearch),
         drawerSearch = json.optBoolean("drawerSearch", default.drawerSearch),
+        drawerLabels = json.optBoolean("drawerLabels", default.drawerLabels),
         drawerColumns = if (json.has("drawerColumns")) json.getInt("drawerColumns") else null,
         drawerRows = if (json.has("drawerRows")) json.getInt("drawerRows") else null,
     ).coerced()

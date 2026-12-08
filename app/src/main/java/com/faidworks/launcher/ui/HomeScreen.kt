@@ -192,7 +192,7 @@ fun HomeScreen(
             viewModel, widgetViews, Container.DOCK, 0, grid.dockColumns, 1, landing, onLaunch,
             Modifier
                 .fillMaxWidth()
-                .height(viewModel.settings.iconSize + 16.dp)
+                .height(viewModel.settings.dockIconSize + 16.dp)
                 .padding(horizontal = 12.dp)
                 .onGloballyPositioned { drag.dockBounds = it.boundsInRoot() },
         )
@@ -279,8 +279,9 @@ private fun CellGrid(
         .filter { it.place.container == container && it.place.page == page }
     BoxWithConstraints(modifier) {
         val cell = DpSize(maxWidth / columns, maxHeight / rows)
-        val wantedSize = viewModel.settings.iconSize
-        val showLabels = container == Container.HOME && viewModel.settings.showLabels &&
+        val settings = viewModel.settings
+        val wantedSize = if (container == Container.DOCK) settings.dockIconSize else settings.iconSize
+        val showLabels = container == Container.HOME && settings.showLabels &&
             cell.height >= wantedSize + LabelSpace
         val iconSize = wantedSize.coerceAtMost(cell.height - 8.dp).coerceAtMost(cell.width - 8.dp)
         items.forEach { item ->

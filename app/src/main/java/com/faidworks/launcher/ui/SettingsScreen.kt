@@ -113,6 +113,15 @@ fun SettingsScreen(viewModel: LauncherViewModel, onBackUp: () -> Unit, onRestore
             ) {
                 viewModel.changeSettings(settings.copy(iconPercent = it))
             }
+            NumberSetting(
+                label = stringResource(R.string.dock_icon_size),
+                value = settings.dockIconPercent,
+                range = LauncherSettings.DockIconPercent,
+                step = 10,
+                text = stringResource(R.string.percent, settings.dockIconPercent),
+            ) {
+                viewModel.changeSettings(settings.copy(dockIconPercent = it))
+            }
 
             SectionTitle(stringResource(R.string.icon_pack))
             IconPackSetting(viewModel)
@@ -137,6 +146,9 @@ fun SettingsScreen(viewModel: LauncherViewModel, onBackUp: () -> Unit, onRestore
                 stringResource(R.string.rows_on_screen), settings.drawerRows, LauncherSettings.DrawerRows,
             ) {
                 viewModel.changeSettings(settings.copy(drawerRows = it))
+            }
+            SwitchSetting(stringResource(R.string.drawer_labels), settings.drawerLabels) {
+                viewModel.changeSettings(settings.copy(drawerLabels = it))
             }
             val hiddenCount = viewModel.apps.orEmpty().count(viewModel::isHidden)
             ClickableSetting(

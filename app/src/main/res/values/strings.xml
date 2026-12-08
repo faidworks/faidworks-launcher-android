@@ -82,4 +82,6 @@
     <string name="settings_search">Search bar</string>
     <string name="rows_on_screen">Rows on screen</string>
     <string name="automatic">Auto</string>
+    <string name="dock_icon_size">Dock icon size</string>
+    <string name="drawer_labels">Show app names</string>
 </resources>
