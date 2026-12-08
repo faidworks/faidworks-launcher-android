@@ -2,6 +2,9 @@ package com.faidworks.launcher.ui
 
 import android.content.Intent
 import android.provider.Settings
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
@@ -51,6 +54,8 @@ import com.faidworks.launcher.apps.IconPackChoice
 import com.faidworks.launcher.gestures.Gesture
 import com.faidworks.launcher.gestures.GestureAction
 import com.faidworks.launcher.gestures.LockScreenService
+import com.faidworks.launcher.notifications.NotificationDotService
+import com.faidworks.launcher.notifications.TestNotification
 import com.faidworks.launcher.settings.LauncherSettings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -206,6 +211,28 @@ private fun DrawerPage(viewModel: LauncherViewModel) {
 @Composable
 private fun IconsPage(viewModel: LauncherViewModel) {
     val settings = viewModel.settings
+    val context = LocalContext.current
+    var explainAccess by remember { mutableStateOf(false) }
+    fun openAccessSettings() {
+        if (!NotificationDotService.openAccessSettings(context)) {
+            Toast.makeText(context, R.string.action_failed, Toast.LENGTH_SHORT).show()
+        }
+    }
+    if (explainAccess) {
+        AccessDialog(
+            R.string.dots_access_title, R.string.dots_access_text,
+            onClose = { explainAccess = false }, onOpenSettings = ::openAccessSettings,
+        )
+    }
+    SettingsCard {
+        SwitchSetting(
+            stringResource(R.string.dots), viewModel.dotsAllowed, note = stringResource(R.string.dots_note),
+        ) {
+            // Only the user can change this, in the system settings.
+            if (it) explainAccess = true else openAccessSettings()
+        }
+        if (viewModel.dotsAllowed) TestNotificationSetting()
+    }
     if (AppRepository.SUPPORTS_THEMED_ICONS) {
         SettingsCard {
             SwitchSetting(
@@ -218,6 +245,21 @@ private fun IconsPage(viewModel: LauncherViewModel) {
         }
     }
     SettingsCard(stringResource(R.string.icon_pack)) { IconPackSetting(viewModel) }
+}
+
+@Composable
+private fun TestNotificationSetting() {
+    val context = LocalContext.current
+    fun send() {
+        val result = if (TestNotification.send(context)) R.string.test_sent else R.string.test_failed
+        Toast.makeText(context, result, Toast.LENGTH_LONG).show()
+    }
+    // If the user refuses, sending fails and says why.
+    val askPermission =
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { send() }
+    ClickableSetting(stringResource(R.string.send_test)) {
+        TestNotification.missingPermission(context)?.let(askPermission::launch) ?: send()
+    }
 }
 
 @Composable
@@ -290,17 +332,23 @@ private fun HiddenAppsPage(viewModel: LauncherViewModel) {
 @Composable
 fun LockAccessDialog(onClose: () -> Unit) {
     val context = LocalContext.current
+    AccessDialog(R.string.lock_access_title, R.string.lock_access_text, onClose) {
+        context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+    }
+}
+
+@Composable
+private fun AccessDialog(
+    @StringRes title: Int, @StringRes text: Int, onClose: () -> Unit, onOpenSettings: () -> Unit,
+) {
     AlertDialog(
         onDismissRequest = onClose,
-        title = { Text(stringResource(R.string.lock_access_title)) },
-        text = { Text(stringResource(R.string.lock_access_text)) },
+        title = { Text(stringResource(title)) },
+        text = { Text(stringResource(text)) },
         confirmButton = {
-            TextButton(
-                onClick = {
-                    onClose()
-                    context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-                },
-            ) { Text(stringResource(R.string.open_settings)) }
+            TextButton(onClick = { onClose(); onOpenSettings() }) {
+                Text(stringResource(R.string.open_settings))
+            }
         },
         dismissButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.cancel)) } },
     )

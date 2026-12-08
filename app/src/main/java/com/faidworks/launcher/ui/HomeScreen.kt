@@ -76,8 +76,10 @@ import com.faidworks.launcher.layout.Area
 import com.faidworks.launcher.layout.Container
 import com.faidworks.launcher.layout.HomeItem
 import com.faidworks.launcher.layout.add
+import com.faidworks.launcher.layout.inFolder
 import com.faidworks.launcher.layout.itemAt
 import com.faidworks.launcher.layout.landing
+import com.faidworks.launcher.notifications.NotificationDotService
 import kotlinx.coroutines.delay
 
 private val EdgeWidth = 28.dp
@@ -359,7 +361,18 @@ private fun HomeCell(
         labelStyle = wallpaperTextStyle(),
     ) {
         // A large dock icon is drawn beyond its cell, but the cell remains what reacts to touch.
-        Box(Modifier.wrapContentSize(unbounded = true)) {
+        val dotColor = MaterialTheme.colorScheme.primary
+        val dotDescription = stringResource(R.string.has_notifications)
+        Box(
+            Modifier.wrapContentSize(unbounded = true).notificationDot(dotColor, dotDescription) {
+                if (item.isFolder) {
+                    viewModel.layout.orEmpty().inFolder(item.id)
+                        .any { NotificationDotService.hasDot(apps[it.appKey]) }
+                } else {
+                    NotificationDotService.hasDot(app)
+                }
+            },
+        ) {
             if (item.isFolder) {
                 FolderIcon(viewModel, item, iconSize)
             } else {

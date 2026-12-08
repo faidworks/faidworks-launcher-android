@@ -21,6 +21,7 @@ import com.faidworks.launcher.gestures.Gesture
 import com.faidworks.launcher.gestures.GestureAction
 import com.faidworks.launcher.gestures.LockScreenService
 import com.faidworks.launcher.gestures.StatusBar
+import com.faidworks.launcher.notifications.NotificationDotService
 import com.faidworks.launcher.ui.LauncherScreen
 import com.faidworks.launcher.ui.LauncherTheme
 import kotlinx.coroutines.launch
@@ -97,6 +98,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         inFront = true
         isDefault = isDefaultHome(this)
+        viewModel.dotsAllowed = NotificationDotService.isAllowed(this)
     }
 
     override fun onNewIntent(intent: Intent) {

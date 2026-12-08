@@ -45,6 +45,7 @@ import com.faidworks.launcher.R
 import com.faidworks.launcher.apps.AppEntry
 import com.faidworks.launcher.layout.HomeItem
 import com.faidworks.launcher.layout.inFolder
+import com.faidworks.launcher.notifications.NotificationDotService
 
 @Composable
 fun folderLabel(folder: HomeItem): String =
@@ -78,6 +79,8 @@ fun FolderIcon(viewModel: LauncherViewModel, folder: HomeItem, size: Dp) {
 @Composable
 fun FolderPopup(viewModel: LauncherViewModel, folder: HomeItem, onLaunch: (AppEntry) -> Unit) {
     val iconSize = viewModel.settings.iconSize
+    val dotColor = MaterialTheme.colorScheme.primary
+    val dotDescription = stringResource(R.string.has_notifications)
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -111,7 +114,12 @@ fun FolderPopup(viewModel: LauncherViewModel, folder: HomeItem, onLaunch: (AppEn
                             onAction = { viewModel.removeItem(item) },
                             modifier = Modifier.padding(vertical = 8.dp),
                         ) {
-                            AppIcon(app, viewModel.repository, iconSize)
+                            AppIcon(
+                                app, viewModel.repository, iconSize,
+                                Modifier.notificationDot(dotColor, dotDescription) {
+                                    NotificationDotService.hasDot(app)
+                                },
+                            )
                         }
                     }
                 }

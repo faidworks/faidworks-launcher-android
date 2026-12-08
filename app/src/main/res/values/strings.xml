@@ -90,9 +90,21 @@
     <string name="home_summary">Grid, icon size, app names, search bar</string>
     <string name="dock_summary">Number of icons, size, spacing</string>
     <string name="drawer_summary">Grid, icons, search bar, hidden apps</string>
-    <string name="icons_summary">Themed icons, icon pack</string>
+    <string name="icons_summary">Notification dots, themed icons, icon pack</string>
     <string name="gestures_summary">Swipe up, swipe down, double tap</string>
     <string name="backup_summary">Save or restore your home screen and settings</string>
     <string name="themed_icons">Themed icons</string>
     <string name="themed_icons_note">Uses the colors of your wallpaper. Only for apps that support it, and not for icons from an icon pack.</string>
+    <string name="dots">Notification dots</string>
+    <string name="dots_note">Marks apps that have notifications.</string>
+    <string name="dots_service_label">Faidworks Launcher: notification dots</string>
+    <string name="dots_access_title">Allow notification access?</string>
+    <string name="dots_access_text">Android only has one kind of access for this, which would also allow reading your notifications. Faidworks Launcher only checks which apps have any. It does not read, store or send what they say.\n\nOn the next screen, allow access for “Faidworks Launcher: notification dots”.</string>
+    <string name="has_notifications">Has notifications</string>
+    <string name="send_test">Send test notification</string>
+    <string name="test_channel">Test notifications</string>
+    <string name="test_title">Test notification</string>
+    <string name="test_text">The Faidworks Launcher icon has a dot until you dismiss this.</string>
+    <string name="test_sent">Sent. Look for the dot on the Faidworks Launcher icon.</string>
+    <string name="test_failed">Notifications or dots are turned off for Faidworks Launcher</string>
 </resources>

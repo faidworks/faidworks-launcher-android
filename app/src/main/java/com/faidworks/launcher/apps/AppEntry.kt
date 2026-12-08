@@ -4,6 +4,9 @@ package com.faidworks.launcher.apps
 fun appKey(packageName: String, className: String, userSerial: Long) =
     "$packageName/$className#$userSerial"
 
+/** Identifies a package in a profile. */
+fun packageKey(packageName: String, userSerial: Long) = "$packageName#$userSerial"
+
 /** One launchable activity in one user profile. */
 data class AppEntry(
     val packageName: String,
@@ -16,5 +19,6 @@ data class AppEntry(
     val isWork: Boolean = false,
 ) {
     val key: String get() = appKey(packageName, className, userSerial)
+    val packageKey: String = packageKey(packageName, userSerial)
     internal val searchLabel: String = normalizeForSearch(label)
 }

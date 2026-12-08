@@ -70,6 +70,7 @@ import androidx.compose.ui.unit.dp
 import com.faidworks.launcher.R
 import com.faidworks.launcher.apps.AppEntry
 import com.faidworks.launcher.apps.AppRepository
+import com.faidworks.launcher.notifications.NotificationDotService
 import kotlinx.coroutines.launch
 
 private val GridPadding = 8.dp
@@ -275,6 +276,8 @@ private fun AppGrid(
     modifier: Modifier,
 ) {
     val addToHome = stringResource(R.string.add_to_home)
+    val dotColor = MaterialTheme.colorScheme.primary
+    val dotDescription = stringResource(R.string.has_notifications)
     val density = LocalDensity.current
     BoxWithConstraints(modifier) {
         // Everything in a cell except the icon: see IconCell.
@@ -340,7 +343,9 @@ private fun AppGrid(
                     // Unbounded, so that a narrow cell does not squeeze it.
                     AppIcon(
                         app, repository, shownSize,
-                        Modifier.wrapContentSize(unbounded = true),
+                        Modifier
+                            .wrapContentSize(unbounded = true)
+                            .notificationDot(dotColor, dotDescription) { NotificationDotService.hasDot(app) },
                         loadSize = iconSize,
                     )
                 }

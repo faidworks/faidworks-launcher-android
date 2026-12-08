@@ -137,6 +137,9 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     var appMenu by mutableStateOf<AppMenuState?>(null)
         private set
 
+    /** Whether the user allows access to notifications, which is what turns dots on. */
+    var dotsAllowed by mutableStateOf(false)
+
     /** Whether to explain the access that the lock screen gesture needs. */
     var askForLockAccess by mutableStateOf(false)
 

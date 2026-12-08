@@ -12,6 +12,7 @@ Early development: usable, but many features are still missing.
 - Home screen pages and a dock, arranged by drag and drop
 - Widgets that can be moved and resized
 - Folders
+- Notification dots
 - App shortcuts, hide, app info and uninstall from the menu of each icon
 - Themed icons, icon packs, adjustable icon sizes, spacing and grids for the home screen and drawer
 - Gestures: swipe up, swipe down and double tap, for example to hide the dock or lock the screen
@@ -22,7 +23,6 @@ Early development: usable, but many features are still missing.
 
 ## Planned
 
-- [ ] Notification dots
 - [ ] Folders and tabs in the app drawer
 - [ ] Private Space support
 
@@ -30,6 +30,8 @@ Early development: usable, but many features are still missing.
 
 - **Expand status bar**: opens the notification shade by gesture.
 - **Request to uninstall apps**: opens Android's own uninstall prompt, which you still have to confirm.
+- **Notification access** (optional, off by default): shows which apps have notifications. The launcher does not read, store or send their content.
+- **Notifications** (optional): only for the test notification in the settings.
 - **Accessibility service** (optional, off by default): Android requires it to lock the screen by gesture. It does not read the screen.
 
 ## Using it
@@ -72,6 +74,7 @@ Under `app/src/main/java/com/faidworks/launcher/`:
 
 - `apps/`: lists, searches and launches installed apps
 - `widgets/`: finds, binds and hosts widgets
+- `notifications/`: finds out which apps have notifications
 - `gestures/`: gesture actions and the lock screen service
 - `backup/`: backup file format
 - `settings/`: stores the settings (DataStore)

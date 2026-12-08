@@ -21,11 +21,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -127,3 +131,16 @@ fun AppIcon(
         },
     )
 }
+
+/** Marks an icon while [show] returns true, which is only read when drawing. */
+fun Modifier.notificationDot(color: Color, description: String, show: () -> Boolean): Modifier = this
+    .semantics { if (show()) stateDescription = description }
+    .drawWithContent {
+        drawContent()
+        if (show()) {
+            val center = Offset(size.width * 0.86f, size.height * 0.14f)
+            // The dark edge keeps it visible on an icon of the same color.
+            drawCircle(Color.Black.copy(alpha = 0.6f), size.width * 0.14f, center)
+            drawCircle(color, size.width * 0.11f, center)
+        }
+    }
