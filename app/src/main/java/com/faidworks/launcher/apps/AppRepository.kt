@@ -1,6 +1,8 @@
 package com.faidworks.launcher.apps
 
+import android.app.ActivityManager
 import android.content.BroadcastReceiver
+import android.content.ComponentCallbacks2
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -11,6 +13,7 @@ import android.content.pm.LauncherApps
 import android.content.pm.LauncherUserInfo
 import android.content.pm.PackageManager
 import android.content.pm.ShortcutInfo
+import android.content.res.Configuration
 import android.graphics.drawable.AdaptiveIconDrawable
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
@@ -58,9 +61,30 @@ class AppRepository(private val context: Context) {
     var themedIcons by mutableStateOf(false)
 
     private val iconVersions = ConcurrentHashMap<String, Int>()
-    private val icons = object : LruCache<String, ImageBitmap>(ICON_CACHE_KB) {
+    private val icons = object : LruCache<String, ImageBitmap>(iconCacheKb(context)) {
         override fun sizeOf(key: String, value: ImageBitmap) =
             (value.width * value.height * 4 / 1024).coerceAtLeast(1)
+    }
+
+    init {
+        // Gives back the icons when the launcher is out of sight, as Google Play counts the memory
+        // of apps in the background. Those on the home screen stay, as their cells hold them.
+        context.registerComponentCallbacks(object : ComponentCallbacks2 {
+            override fun onTrimMemory(level: Int) {
+                if (level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) {
+                    icons.evictAll()
+                } else if (level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) {
+                    icons.trimToSize(icons.maxSize() / 2)
+                }
+            }
+
+            override fun onConfigurationChanged(newConfig: Configuration) {}
+
+            @Deprecated("Replaced by onTrimMemory")
+            override fun onLowMemory() {
+                icons.evictAll()
+            }
+        })
     }
 
     private val reloads = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
@@ -381,6 +405,11 @@ class AppRepository(private val context: Context) {
 
         private const val TAG = "AppRepository"
         private const val MAX_SHORTCUTS = 5
-        private const val ICON_CACHE_KB = 64 * 1024
+
+        /** An eighth of the heap that Android gives an app on this phone, at most 64 MB. */
+        private fun iconCacheKb(context: Context): Int {
+            val heapMb = context.getSystemService(ActivityManager::class.java).memoryClass
+            return (heapMb * 1024 / 8).coerceAtMost(64 * 1024)
+        }
     }
 }
